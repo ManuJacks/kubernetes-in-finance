@@ -21,7 +21,9 @@ validation evidence and known limitations are documented.
 
 ## 2. Infrastructure and High Availability
 
-- [ ] Terraform can reproducibly provision the infrastructure.
+- [x] Terraform can reproducibly provision the infrastructure.
+      _Evidence: [DR 2026-11-29](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29): all five nodes rebuilt by `terraform apply` from an
+      empty state (after fixes T18–T20)._
 - [ ] Ansible configuration is repeatable and idempotent.
       _Partial evidence: `11-time-sync.yml` and `02-load-balancers.yml`
       re-runs reported `changed=0` on 2026-11-21; other playbooks not yet
@@ -53,7 +55,9 @@ validation evidence and known limitations are documented.
       _Evidence: [incident 2026-11-21](../incidents/2026-11-21-clock-drift-after-host-suspend.md), section 4._
 - [x] An etcd snapshot restores successfully into an isolated data
       directory. _Evidence: [game day 2026-11-21](../gameday/2026-11-21-api-availability.md), E4._
-- [ ] Full cluster recovery from an etcd snapshot (disruptive drill).
+- [x] Full cluster recovery from an etcd snapshot (disruptive drill).
+      _Evidence: [DR 2026-11-29](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29): restored on new VMs, same cluster CA, every object
+      present; API back 50 min after the destroy._
 - [x] A rebooted load balancer starts HAProxy and rejoins without a
       dual-MASTER or extended outage. _Evidence: [game day 2026-11-21](../gameday/2026-11-21-api-availability.md), E2c._
 
@@ -89,10 +93,16 @@ validation evidence and known limitations are documented.
 
 - [ ] Kubernetes RBAC follows least-privilege principles.
 - [ ] Administrative and workload identities are separated.
-- [ ] Privileged operations are auditable.
-- [ ] Secrets are not stored in source control.
-- [ ] Credential rotation procedures are documented.
-- [ ] Unauthorized access attempts are tested.
+- [x] Privileged operations are auditable.
+      _Evidence: [API audit evidence](../security/evidence/2026-11-27-apiserver-audit.md)._
+- [x] Secrets are not stored in source control.
+      _Evidence: gitleaks secret scan in [CI](../../.github/workflows/ci.yml) on every push._
+- [x] Credential rotation procedures are documented.
+      _Evidence: [Vault recovery and rotation](../security/VAULT_RECOVERY_AND_ROTATION.md)._
+- [x] Unauthorized access attempts are tested.
+      _Evidence: production-debug admission guard, 27 live cases on this cluster
+      (re-run after the DR); Vault denies the database path with 403
+      ([Vault validation](../security/VAULT_VALIDATION_RESULTS.md))._
 
 ## 5. Software Supply-Chain Security
 
@@ -105,8 +115,11 @@ validation evidence and known limitations are documented.
 
 ## 6. Auditability and Change Governance
 
-- [ ] Kubernetes API audit logging is enabled.
-- [ ] Administrative actions can be attributed to identities.
+- [x] Kubernetes API audit logging is enabled.
+      _Evidence: [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md)._
+- [x] Administrative actions can be attributed to identities.
+      _Evidence: grant and revoke attributed to the acting user in the
+      [API audit evidence](../security/evidence/2026-11-27-apiserver-audit.md)._
 - [ ] Infrastructure changes are traceable to Git commits.
 - [ ] Production changes have documented authorization.
 - [ ] Logs are centrally collected.
@@ -125,8 +138,8 @@ validation evidence and known limitations are documented.
 ## 8. Observability and Incident Management
 
 - [ ] Infrastructure and Kubernetes metrics are collected.
-      _Partial: host metrics and API probes only; no VM or Kubernetes object
-      metrics yet ([monitoring](../monitoring/README.md))._
+      _Partial: host metrics, API probes, kube-state-metrics and cAdvisor;
+      no per-VM node metrics yet ([monitoring](../monitoring/README.md))._
 - [x] Critical platform alerts are configured.
       _Evidence: API availability burn-rate, RPO and drill alerts, unit-tested
       with `promtool test rules` in CI ([monitoring](../monitoring/README.md))._
@@ -134,34 +147,36 @@ validation evidence and known limitations are documented.
       _Evidence: `/readyz` through the VIP every 10 s with TLS verification;
       99.9% / 30-day SLO ([monitoring](../monitoring/README.md))._
 - [ ] Cilium network health is observable.
-- [ ] Alert delivery is tested.
-      _Not implemented: alerts are visible in Prometheus and Grafana but are
-      not routed (no Alertmanager)._
+- [x] Alert delivery is tested.
+      _Evidence: Alertmanager routes to ntfy; end-to-end injection test in
+      [monitoring](../monitoring/README.md). ntfy is best-effort, with no escalation._
 - [x] Incident response procedures are documented.
       _Evidence: `docs/runbooks/`, `docs/incidents/`._
 - [ ] Monitoring failures are detectable.
       _Partial: a missing probe and a stale backup collector raise tested
-      alerts; failure of Prometheus itself is not detected._
+      alerts; failure of Prometheus itself is not detected. An external dead
+      man's switch is planned in [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md)._
 
 ## 9. Disaster Recovery and Resilience
 
 - [x] etcd backup procedures are documented.
-- [ ] etcd restoration is tested.
-      _Partial: the isolated restore drill passes and is timed
-      (`scripts/drills/etcd-restore-drill.sh`); full cluster restore not yet
-      exercised._
+- [x] etcd restoration is tested.
+      _Evidence: the isolated restore drill (`scripts/drills/etcd-restore-drill.sh`)
+      and the full cluster restore in the [DR 2026-11-29](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29)._
 - [ ] Application data backup and restoration are tested.
 - [x] Recovery Time Objectives (RTO) are defined.
-      _For load-balancer and control-plane failures; full-cluster restore RTO
-      intentionally unset until timed ([monitoring](../monitoring/README.md))._
+      _For load-balancer and control-plane failures ([monitoring](../monitoring/README.md));
+      full platform: API 2 h, Vault 3 h, measured at 50 and 60 min in the [DR 2026-11-29](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29)._
 - [x] Recovery Point Objectives (RPO) are defined.
-      _24 h, measured continuously from the backup store ([monitoring](../monitoring/README.md))._
+      _1 h, measured continuously from the backup store ([monitoring](../monitoring/README.md));
+      14.5 min measured in the [DR 2026-11-29](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29)._
 - [x] Recovery exercises record actual recovery times.
       _Evidence: [game day](../gameday/2026-11-21-api-availability.md) probe measurements; restore drill duration exported
       as `platform_drill_duration_seconds`._
 - [ ] Backup copies are separated from the primary failure domain.
-      _Partial: snapshots are stored on the host over NFS, outside the VMs,
-      but on the same physical machine._
+      _Partial: etcd snapshots are on the host over NFS, outside the VMs, but
+      on the same physical machine. The Vault snapshot, DR key and host PKI
+      are on one USB disk; no second off-site copy yet._
 - [x] Recovery limitations are documented.
       _Evidence: [monitoring](../monitoring/README.md) ("What this does not claim"), [game day](../gameday/2026-11-21-api-availability.md)._
 

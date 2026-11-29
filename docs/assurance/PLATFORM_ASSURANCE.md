@@ -1,0 +1,138 @@
+# Platform assurance
+
+One table for the question a reviewer, an auditor or an on-call engineer
+asks first: **which capabilities have actually been shown to work, and
+where is the evidence?**
+
+The aim is to keep configuration from being mistaken for capability. A
+capability that exists in code but has never been exercised is recorded
+as *Implemented*, not as done.
+
+Last reviewed: 2026-11-29, after the [full-platform DR](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29).
+
+## States
+
+Each capability is at the highest state it has evidence for. Each state
+includes the ones before it.
+
+| State | Meaning | Evidence required |
+|---|---|---|
+| **Designed** | Intended behaviour, trade-offs and limits are written down | An ADR, plan or change record |
+| **Implemented** | It exists in code and is deployed | The code path, and where it runs |
+| **Tested** | Automated or manual tests show the expected behaviour | Tests in CI, or a recorded test run |
+| **Proven** | It worked under realistic conditions: a real failure, a game day, a drill or a real alert | A dated record with measured results |
+| **Not started** | No design yet | — |
+| **Boundary** | Deliberately not survivable in this lab; the limit is documented | The record of the limit |
+
+Rules:
+
+- No state without a link. If the evidence can't be linked, the capability
+  drops to the highest state that can be.
+- *Proven* needs an event, not a test suite: something failed, or was made
+  to fail, and the capability did what it claims.
+- A capability that has regressed since its evidence was recorded drops a
+  state until it is re-verified.
+- Partial results are written in the Gap column, not rounded up.
+
+## Summary
+
+| State | Count |
+|---|---|
+| Proven | 15 |
+| Tested | 6 |
+| Implemented | 2 |
+| Designed | 2 |
+| Not started | 7 |
+| Boundary | 1 |
+| **Total** | **33** |
+
+## Capabilities
+
+### Infrastructure and high availability
+
+| Capability | State | Evidence | Gap |
+|---|---|---|---|
+| Reproducible provisioning (Terraform VMs, Ansible configuration) | **Proven** | The whole platform was rebuilt from the repository in the [2026-11-29 DR](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29); CI runs `terraform validate`, ansible-lint and syntax checks | The rebuild needed six fixes made during the run (T18–T23); a second clean run would confirm it. Ansible re-runs are not all `changed=0` |
+| Kubernetes API through the VIP (HAProxy + keepalived) | **Proven** | [Game day 2026-11-21](../gameday/2026-11-21-api-availability.md): failover 3.6–5.3 s; two load-balancer defects found and fixed | A dead API server still gives about 16 s of partial failure (tuning recorded, not applied) |
+| etcd quorum on control-plane loss | **Proven** | [Game day 2026-11-21](../gameday/2026-11-21-api-availability.md), E3: etcd leader powered off; quorum held on 2/3 | — |
+| Clock synchronisation | **Proven** | [Incident 2026-11-21](../incidents/2026-11-21-clock-drift-after-host-suspend.md): fixed in `timesync`, verified after a forced power-off | Recovery after a desktop-host suspend is expected but not re-tested |
+| Worker replacement | **Implemented** | `ansible/playbooks/08-replace-worker.yml`; [README](../../README.md#worker-replacement-recovery) | No recorded live run; [acceptance criteria](../testing/acceptance-criteria.md) still open |
+| Physical host failure | **Boundary** | [PRB-2026-11-22: hypervisor single point of failure](../problems/PRB-2026-11-22-hypervisor-single-point-of-failure.md) | All VMs share one host. Losing the host is a full rebuild on new hardware, not a failover |
+
+### Networking
+
+| Capability | State | Evidence | Gap |
+|---|---|---|---|
+| Cilium 1.20.4 with kube-proxy replacement; cross-node pod traffic | **Tested** | [Acceptance criteria section 3](../testing/acceptance-criteria.md#3-kubernetes-networking); recovered without re-installation in the DR | No recorded Cilium agent failure test |
+| Service routing and in-cluster DNS | **Tested** (partial) | The Vault smoke test resolves `vault.kif.io` and reaches Vault from a pod ([evidence](../security/evidence/2026-11-27-vault-tokenreview-credential.md)) | ClusterIP routing and cross-namespace DNS not yet tested ([roadmap](../architecture/roadmap.md)) |
+| Default-deny network policy | **Not started** | The cluster has no NetworkPolicy or CiliumNetworkPolicy | **Largest security gap**: a compromised pod can reach any other pod |
+| Hubble flow visibility | **Implemented** | `hubble-relay` and `hubble-ui` run in `kube-system` | No recorded use as evidence |
+
+### Security and identity
+
+| Capability | State | Evidence | Gap |
+|---|---|---|---|
+| Diagnostic access: allowlisted, expiring grants, enforced at admission, reaped in-cluster | **Proven** | production-debug [admission policy guide](https://github.com/ManuJacks/production-debug/blob/main/docs/security/admission-policy-guide.md): 27 live cases on this cluster; the reaper removed a real 5-minute grant; both passed again after the DR | — |
+| Tenant namespaces: Pod Security `restricted` and quotas | **Tested** | `tests/test_tenant_namespaces.py`; [runbook](../runbooks/tenant-namespaces.md) | No recorded live rejection of a non-compliant pod |
+| Vault for secrets, with Kubernetes auth and short-lived tokens | **Proven** | [Vault validation results](../security/VAULT_VALIDATION_RESULTS.md): 13/13 with evidence, including a login 43 h after configuration; passed again after the DR | — |
+| Vault backup and restore | **Proven** | [Restore drill](../runbooks/vault-restore-drill.md#results); restored from the USB snapshot in the DR | One backup copy only (see Recovery) |
+| Vault survives a restart without a human (auto-unseal) | **Designed** | [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md) (draft, decisions open) | Today any restart seals Vault until 3 of 5 shares are entered |
+| Kubernetes API audit logging | **Proven** | [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md) and [evidence](../security/evidence/2026-11-27-apiserver-audit.md): grant, revoke, allowed and denied reads attributed; re-applied in the DR | Logs stay on each control plane; no central collection |
+| Secrets kept out of Git | **Proven** | The [CI secret scan](../../.github/workflows/ci.yml) (gitleaks) runs on every push. On 2026-11-28 it flagged a key fingerprint, which was reviewed and allowed with a scoped [`.gitleaksignore`](../../.gitleaksignore) entry | — |
+| Software supply chain (image scanning, SBOM, signatures) | **Not started** | — | — |
+
+### Observability
+
+| Capability | State | Evidence | Gap |
+|---|---|---|---|
+| API availability SLO (99.9%) with burn-rate alerts | **Proven** | [Alert review 2026-11-22](../monitoring/alert-reviews/2026-11-22.md): real firings reviewed, leading to [CHG-2026-11-22](../changes/CHG-2026-11-22-burn-rate-data-guard.md) | — |
+| Workload health (kube-state-metrics) | **Proven** | [Alert review 2026-11-22](../monitoring/alert-reviews/2026-11-22.md): `KubeDeploymentReplicasUnavailable` fired on a real deployment | — |
+| Backup RPO and drill monitoring | **Tested** | `promtool` rule tests in CI; [monitoring KPIs](../monitoring/README.md) | The RPO alert itself has not fired on a real stale backup |
+| Alert delivery (Alertmanager to ntfy) | **Tested** | End-to-end injection test ([monitoring](../monitoring/README.md)) | ntfy is best-effort, with no escalation |
+| Detecting that monitoring itself has failed | **Designed** | [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md) (external dead man's switch) | Today, if Prometheus or the host is down, nothing reports it |
+| Central log collection | **Not started** | — | Memory headroom (about 2 GiB on the host) limits options |
+| Distributed tracing | **Not started** | — | No workload emits traces yet; no use case |
+
+### Recovery
+
+| Capability | State | Evidence | Gap |
+|---|---|---|---|
+| Hourly etcd snapshots with the cluster PKI encrypted alongside | **Proven** | Used in the [2026-11-29 DR](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29): measured RPO 14 min 33 s against a 1 h target | — |
+| Full-platform disaster recovery | **Proven** | [DR results 2026-11-29](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29): from "go", API 50 min, Vault 60 min (targets 2 h and 3 h); compared object by object with the state before | Includes fixing seven defects (T18–T24) mid-run |
+| Backups separated from the primary failure domain | **Tested** (partial) | Vault snapshot, DR key and host PKI on a USB disk; the [DR](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29) restored from it | One disk only ([finding T12](../dr/DR-PLAN-full-platform.md#8-tabletop-findings-2026-11-27)); etcd snapshots stay on the same host |
+
+### Change and delivery
+
+| Capability | State | Evidence | Gap |
+|---|---|---|---|
+| CI validation on every change | **Proven** | [GitHub Actions](../../.github/workflows/ci.yml): lint, playbook syntax, Terraform, ShellCheck, pytest, Prometheus rule tests, secret scan, on every push and pull request | — |
+| Recorded changes with review | **Proven** | [docs/changes](../changes/): risk, backout and test plan, with a post-implementation review (e.g. [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md)) | Approval is a person in the session, not a tool gate |
+| GitOps reconciliation and drift detection | **Not started** | — | Changes are applied by hand from reviewed code |
+| Separation of duties enforced by tooling | **Not started** | — | One maintainer; no protected-environment approvals |
+
+### Financial workload
+
+| Capability | State | Evidence | Gap |
+|---|---|---|---|
+| Reference transaction workload (idempotency, durability, audit history) | **Not started** | [Roadmap section 8](../architecture/roadmap.md) | — |
+
+## Next, in order
+
+These come from the gaps above and fit the host's memory headroom:
+
+1. Vault auto-unseal and an external dead man's switch
+   ([CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md)).
+2. Cilium default-deny policies per zone (platform, security, workloads),
+   proven by a compromised-workload exercise with Hubble and Vault audit
+   evidence.
+3. A golden-path onboarding workflow: one request creates the namespace,
+   quota, service account, RBAC, network policies, Vault role and
+   monitoring.
+4. Flux (source and kustomize controllers only) to apply onboarding and
+   platform changes from Git, with drift detection.
+
+## Keeping this current
+
+- Update this table in the same pull request as the evidence that changes a state.
+- Re-review after every game day, DR or incident, and record the date at the top.
+- If a regression is found, lower the state first, then fix.
