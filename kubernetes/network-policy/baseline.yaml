@@ -1,0 +1,39 @@
+# Cluster-wide default deny for every namespace except kube-system
+# (ADR-008). Selected pods may only send DNS to CoreDNS; every other path,
+# in or out, must be allowed by a namespace's own policy.
+#
+# kube-system is excluded on purpose: its pods (CoreDNS, Hubble,
+# kube-state-metrics, metrics-server) need the API, the kubelets and upstream
+# DNS, and a mistake there breaks the cluster's own DNS and monitoring. It is
+# a separate, later phase.
+#
+# Kubelet probes keep working: Cilium always allows the local node to reach
+# its own pods (validated 2026-11-29 in a throwaway namespace).
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: kif-default-deny
+  labels:
+    app.kubernetes.io/part-of: kif-network-policy
+spec:
+  description: "Default deny in and out for every namespace except kube-system; DNS to CoreDNS allowed."
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: NotIn
+        values: ["kube-system"]
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP

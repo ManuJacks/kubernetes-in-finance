@@ -1,0 +1,10 @@
+---
+# Network policy (ADR-008). Tenant policies live with each tenant in
+# kubernetes/tenants/. Apply both back to back (CHG-2026-11-29-network-
+# default-deny): any policy that selects a pod puts it under default deny,
+# so until the baseline lands a selected pod has no DNS for a moment.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - debug-system.yaml
+  - baseline.yaml

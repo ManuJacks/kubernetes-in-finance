@@ -294,6 +294,14 @@ of which a dry run could show: they live in multipass, the Ubuntu image,
 kubelet and stdin handling. With those fixed, phases 2 and 3 ran in
 1 min 53 s and 8 min 13 s on their final attempts.
 
+Observation: jobs in flight at the snapshot fail once after a restore. Two
+grant-reaper runs ended `DeadlineExceeded`: one started 3 s before the
+19:36:22Z snapshot (its pod went with the old VMs), and one started at
+20:41:12Z, when the restored API was up but no worker had rejoined. Every
+run since completed. Harmless here (the reaper runs every 5 minutes); a
+workload whose jobs must not be lost would need its own check after a
+restore.
+
 Still open: T12 (a second off-site copy of the USB contents), and phase 6
 close-out: remove `/opt/vault/*.dr-20261129T195039Z` and
 `/etc/vault.d/vault.hcl.dr-20261129T195039Z` once the restored Vault has

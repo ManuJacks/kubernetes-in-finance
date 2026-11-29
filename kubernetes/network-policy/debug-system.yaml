@@ -1,0 +1,69 @@
+# Security zone: debug-system (ADR-008). On top of the cluster-wide default
+# deny, each workload gets exactly the egress it needs. Nothing is allowed in.
+#
+# Pods are selected by label. Creating a pod in debug-system is itself a
+# privileged action (RBAC, and production-debug's admission policy), so a
+# pod cannot borrow these labels without already holding that access.
+---
+# Grant reaper (production-debug k8s/grant-reaper.yaml): deletes expired
+# diagnostic RoleBindings through the API.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: grant-reaper-to-api
+  namespace: debug-system
+  labels:
+    app.kubernetes.io/part-of: kif-network-policy
+spec:
+  description: "The grant reaper may call the Kubernetes API, nothing else."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: production-debug-grant-reaper
+  egress:
+    - toEntities: ["kube-apiserver"]
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+---
+# production-debug incident pods (k8s/debug-pod.yaml and the privileged
+# variant): read-only diagnostics through the API.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: production-debug-to-api
+  namespace: debug-system
+  labels:
+    app.kubernetes.io/part-of: kif-network-policy
+spec:
+  description: "production-debug pods may call the Kubernetes API, nothing else."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: production-debug
+  egress:
+    - toEntities: ["kube-apiserver"]
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+---
+# Vault smoke test (scripts/vault-kubernetes-smoke-test.sh): logs in to Vault
+# on the host with the workload's service-account token.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: vault-smoke-to-vault
+  namespace: debug-system
+  labels:
+    app.kubernetes.io/part-of: kif-network-policy
+spec:
+  description: "The Vault smoke test may reach Vault on the host, nothing else."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: vault-kubernetes-smoke
+  egress:
+    - toCIDR: ["10.97.3.1/32"]
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
