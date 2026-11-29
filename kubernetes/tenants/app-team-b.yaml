@@ -98,3 +98,25 @@ spec:
   ports:
     - port: 80
       targetPort: 8080
+---
+# Network policy (ADR-008): under the cluster-wide default deny, pods in this
+# tenant may talk to each other and to nothing else in the cluster; DNS comes
+# from the baseline. Other tenants, the platform, the API, Vault, the nodes
+# and the internet stay blocked.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tenant-same-namespace
+  namespace: app-team-b
+  labels:
+    app.kubernetes.io/part-of: kif-network-policy
+    kif.io/tenant: team-b
+spec:
+  description: "Pods in app-team-b may reach each other only."
+  endpointSelector: {}
+  ingress:
+    - fromEndpoints:
+        - {}
+  egress:
+    - toEndpoints:
+        - {}

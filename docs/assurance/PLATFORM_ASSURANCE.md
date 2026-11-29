@@ -41,8 +41,8 @@ Rules:
 | Proven | 15 |
 | Tested | 6 |
 | Implemented | 2 |
-| Designed | 2 |
-| Not started | 7 |
+| Designed | 3 |
+| Not started | 6 |
 | Boundary | 1 |
 | **Total** | **33** |
 
@@ -65,7 +65,7 @@ Rules:
 |---|---|---|---|
 | Cilium 1.20.4 with kube-proxy replacement; cross-node pod traffic | **Tested** | [Acceptance criteria section 3](../testing/acceptance-criteria.md#3-kubernetes-networking); recovered without re-installation in the DR | No recorded Cilium agent failure test |
 | Service routing and in-cluster DNS | **Tested** (partial) | The Vault smoke test resolves `vault.kif.io` and reaches Vault from a pod ([evidence](../security/evidence/2026-11-27-vault-tokenreview-credential.md)) | ClusterIP routing and cross-namespace DNS not yet tested ([roadmap](../architecture/roadmap.md)) |
-| Default-deny network policy | **Not started** | The cluster has no NetworkPolicy or CiliumNetworkPolicy | **Largest security gap**: a compromised pod can reach any other pod |
+| Default-deny network policy | **Designed** | [ADR-008](../decisions/ADR-008-network-policy.md); policies in `kubernetes/network-policy/` and each tenant, constructs validated in a throwaway namespace; [CHG-2026-11-29](../changes/CHG-2026-11-29-network-default-deny.md) awaiting approval | **Largest security gap until applied**: the 2026-11-29 drill showed a compromised tenant pod reaching all 7 paths that should be closed. `kube-system` is a later phase |
 | Hubble flow visibility | **Implemented** | `hubble-relay` and `hubble-ui` run in `kube-system` | No recorded use as evidence |
 
 ### Security and identity
@@ -122,9 +122,9 @@ These come from the gaps above and fit the host's memory headroom:
 
 1. Vault auto-unseal and an external dead man's switch
    ([CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md)).
-2. Cilium default-deny policies per zone (platform, security, workloads),
-   proven by a compromised-workload exercise with Hubble and Vault audit
-   evidence.
+2. Cilium default-deny policies per zone, proven by the compromised-workload
+   drill ([CHG-2026-11-29](../changes/CHG-2026-11-29-network-default-deny.md));
+   then `kube-system`.
 3. A golden-path onboarding workflow: one request creates the namespace,
    quota, service account, RBAC, network policies, Vault role and
    monitoring.

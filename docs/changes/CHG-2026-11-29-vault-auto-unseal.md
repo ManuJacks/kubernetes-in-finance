@@ -7,7 +7,7 @@ Written with the production-debug Change template
 | Field | Value |
 |---|---|
 | Type | Normal |
-| Related records | [ADR-007](../decisions/ADR-007-external-vault-secrets-management.md) (external Vault); [DR plan](../dr/DR-PLAN-full-platform.md) section 9 (2026-11-29 DR: Vault needed the operator to unseal); [Vault recovery and rotation](../security/VAULT_RECOVERY_AND_ROTATION.md); `monitoring/prometheus/rules/alerting-pipeline.yml` ("Prometheus failing entirely ... needs an external dead man's switch"); ADR-008 (to be written, see Next steps) |
+| Related records | [ADR-007](../decisions/ADR-007-external-vault-secrets-management.md) (external Vault); [DR plan](../dr/DR-PLAN-full-platform.md) section 9 (2026-11-29 DR: Vault needed the operator to unseal); [Vault recovery and rotation](../security/VAULT_RECOVERY_AND_ROTATION.md); `monitoring/prometheus/rules/alerting-pipeline.yml` ("Prometheus failing entirely ... needs an external dead man's switch"); ADR-009 (to be written, see Next steps) |
 | Configuration items | `/etc/vault.d/vault.hcl` (new `seal` stanza); Vault seal type and recovery keys; seal credentials under `/etc/vault.d/`; a KMS key and IAM objects in the chosen cloud; `monitoring/prometheus/rules/`, `monitoring/alertmanager/alertmanager.yml`; `scripts/dr/50-restore-vault.sh`, `scripts/drills/vault-restore-drill.sh` |
 | Implemented by | Terraform (new root module for the cloud key); Ansible `16-vault-server.yml`, role `vault-server` (new `vault_seal` variable); `13-monitoring.yml` |
 | Risk | **High until rehearsed, then Moderate.** The migration restarts Vault, which seals it, and rewrites how its root key is protected. After it, every Vault snapshot can only be decrypted using the cloud key: losing the key or the cloud account loses all Vault data. Mitigated by a fresh USB snapshot first, a full rehearsal on a throwaway Vault, a tested migrate-back, deletion protection and alerts on the key |
@@ -78,7 +78,7 @@ Common to both:
 
 ## Preconditions (before the change window)
 
-1. Every Next steps decision made; ADR-008 written and merged.
+1. Every Next steps decision made; ADR-009 written and merged.
 2. Cloud account ready, with the account owner's MFA and recovery codes in
    KeePassXC.
 3. Terraform for the seal applied; tamper alerts tested (a test event
@@ -179,7 +179,7 @@ step 3.
    where it notifies (email, phone app, ntfy) and the grace period.
 6. **Credential rotation interval:** proposed 90 days.
 7. **Change window:** date and time, with the operator, the shares and about 1 hour.
-8. **Then:** write and merge ADR-008, build the Terraform, the role change,
+8. **Then:** write and merge ADR-009, build the Terraform, the role change,
    the drill and the monitoring rules on a branch with CI, and run the
    rehearsal.
 
