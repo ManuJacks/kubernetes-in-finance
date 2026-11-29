@@ -25,30 +25,43 @@ assumption:
 It is a lab platform, not a production deployment; the limitations are listed
 [below](#project-status-and-limitations).
 
+**Where things stand:** the [platform assurance](docs/assurance/PLATFORM_ASSURANCE.md)
+table gives every capability a state (Designed, Implemented, Tested or
+Proven) and links its evidence. As of 2026-11-29: 15 proven, 6 tested,
+2 implemented, 2 designed, 7 not started, and one documented boundary.
+
 ### Evidence
 
 | What | Result |
 |---|---|
+| [Full-platform DR 2026-11-29](docs/dr/DR-PLAN-full-platform.md#9-results-2026-11-29) | Every VM, the load balancers and Vault destroyed and rebuilt from backups. API back in 50 min, Vault in 60 min (targets 2 h and 3 h); 14.5 min of data lost (target 1 h). The rebuilt platform matched the original object by object, with the same cluster CA. Seven defects found live and fixed |
+| [Vault validation](docs/security/VAULT_VALIDATION_RESULTS.md) | 13/13 controls passed with linked evidence: Kubernetes auth with 15-minute tokens, allowed and denied paths, audit records, an encrypted backup and a timed restore drill |
+| [Kubernetes API audit logging](docs/changes/CHG-2026-11-27-apiserver-audit.md) | Grants, revokes and the diagnostic identity's reads recorded and attributed, with no Secret bodies; rolled out one control plane at a time |
 | [Game day 2026-11-21](docs/gameday/2026-11-21-api-availability.md) | API availability measured through VIP and control-plane failures; found and fixed two latent load-balancer defects that turned a 3.6 s failover into a ~37 s outage |
 | [Incident: clock drift after host suspend](docs/incidents/2026-11-21-clock-drift-after-host-suspend.md) | Clocks up to 4.5 h apart caused intermittent API 401s; an API server ran outside kubelet control for three days. Root-caused, fixed in code, verified live |
 | [Incident: etcd cross-zone NAT](docs/incidents/2026-11-05-etcd-cross-zone-nat.md) | etcd peer TLS failures caused by source NAT between zones |
+| [Incidents 2026-11-22](docs/incidents/INC-2026-11-22-api-outage-multipassd.md) | An API outage after the hypervisor daemon crashed, and a [worker out of memory](docs/incidents/INC-2026-11-22-worker2-memory-exhaustion.md); with [problem records](docs/problems/) for the causes underneath |
 | [Monitoring: SLO, RPO and RTO evidence](docs/monitoring/README.md) | Prometheus, Grafana and Alertmanager outside the cluster: nine recovery KPIs (1 h RPO from hourly backups, per-node backup success, weekly timed restore drills, 99.9% API availability SLO with burn-rate alerts, MTTD ≤ 5 min). Alerts delivered to ntfy, verified end to end. Rules and routing unit-tested in CI |
 | [Acceptance criteria](docs/testing/acceptance-criteria.md) | Each ticked item links to its evidence; unproven items stay open |
 
 ## Architecture
 
-The environment is being built with Multipass, Terraform and Ansible.
+- **Multipass:** local virtual machines and simulated network zones.
+- **Terraform:** virtual machine lifecycle.
+- **Ansible:** operating system, Kubernetes, load-balancer, Vault host and
+  monitoring configuration.
+- **Kubernetes v1.36.6 (kubeadm):** three control planes with stacked etcd,
+  two workers.
+- **HAProxy and keepalived:** the API endpoint, behind a VRRP virtual IP.
+- **Cilium 1.20.4:** networking with kube-proxy replacement; Hubble deployed.
+- **HashiCorp Vault 2.2.2:** outside the cluster on the host, Raft storage,
+  Kubernetes auth for workloads.
+- **Prometheus, Alertmanager and Grafana:** outside the cluster on the host,
+  alerting to ntfy.
+- **Flux CD:** not adopted yet (see the
+  [assurance gaps](docs/assurance/PLATFORM_ASSURANCE.md#next-in-order)).
 
-- **Multipass:** local virtual infrastructure and simulated network zones.
-- **Terraform:** virtual machine lifecycle management.
-- **Ansible:** operating system, Kubernetes node and load-balancer configuration.
-- **Kubernetes / kubeadm:** planned cluster bootstrap and orchestration.
-- **HAProxy:** TCP load balancing for the Kubernetes API endpoint.
-- **Keepalived:** VRRP-based high availability for the API virtual IP.
-- **Cilium:** proposed cluster networking, subject to validation.
-- **Flux CD:** planned GitOps reconciliation.
-
-### Target topology
+### Topology
 
 Three control-plane nodes and two worker nodes across three logical network
 zones, supported by two load-balancer VMs. HAProxy forwards Kubernetes API
@@ -59,10 +72,11 @@ All virtual machines share one physical Linux host. The zones help explore
 placement and failure-domain concepts; they are not independent physical
 availability zones.
 
-The existing load balancers are configured through Ansible. VIP failover
-has been demonstrated by stopping Keepalived on the active node and
-observing the standby node acquire the virtual IP. End-to-end Kubernetes
-API availability and traffic forwarding remain to be validated.
+Both load balancers are configured through Ansible. API availability
+through the VIP has been measured under load-balancer and control-plane
+failures ([game day](docs/gameday/2026-11-21-api-availability.md)), and the
+whole platform has been rebuilt from backups
+([DR](docs/dr/DR-PLAN-full-platform.md#9-results-2026-11-29)).
 
 See the [Platform Architecture Overview](docs/architecture/overview.md).
 
@@ -87,13 +101,19 @@ See the [Platform Architecture Overview](docs/architecture/overview.md).
 | Infrastructure automation | [ADR-002: Terraform and Ansible](docs/decisions/ADR-002-terraform-ansible.md) |
 | Kubernetes bootstrap | [ADR-003: Kubernetes Bootstrap](docs/decisions/ADR-003-kubernetes-bootstrap.md) |
 | Networking | [ADR-004: Networking](docs/decisions/ADR-004-networking.md) |
+| CI orchestration | [ADR-005: GitHub Actions](docs/decisions/ADR-005-github-actions-orchestration.md) |
+| Alerting | [ADR-006: Alerting policy](docs/decisions/ADR-006-alerting-policy.md) |
+| Secrets management | [ADR-007: External Vault](docs/decisions/ADR-007-external-vault-secrets-management.md) |
 
 ## Engineering Standards and Governance
 
 - [Architecture Principles](ARCHITECTURE_PRINCIPLES.md)
 - [Project Charter](PROJECT_CHARTER.md)
 - [Governance Model](GOVERNANCE_MODEL.md)
+- [Platform Assurance](docs/assurance/PLATFORM_ASSURANCE.md)
 - [Acceptance Criteria](docs/testing/acceptance-criteria.md)
+- [Change records](docs/changes/)
+- [Disaster recovery plan](docs/dr/DR-PLAN-full-platform.md)
 - [Observability Strategy](docs/observability/strategy.md)
 - [Alerting Policy](docs/observability/alerting-policy.md)
 - [AI Engineering Governance](docs/ai-engineering/AI_ENGINEERING_GOVERNANCE.md)
@@ -163,25 +183,29 @@ implemented or validated until supported by implementation evidence and
 documented testing. This project does not claim production readiness or
 regulatory compliance.
 
-- All VMs share one physical host and failure domain.
-- Multipass zones simulate separation; they are not physical availability zones.
-
+- **One physical host.** All VMs share it, so the Multipass zones simulate
+  separation but are not physical availability zones. Losing the host is a
+  rebuild on new hardware, not a failover
+  ([problem record](docs/problems/PRB-2026-11-22-hypervisor-single-point-of-failure.md)).
+- **Memory is the main constraint.** The host has about 2 GiB free, which
+  rules out in-cluster monitoring and heavier add-ons for now.
+- **No network policy yet.** Pod-to-pod traffic is not restricted; this is
+  the largest open security gap.
+- **No GitOps yet.** Changes are reviewed in pull requests and change
+  records, then applied by hand.
+- **Vault is single-node and needs a person to unseal it** after any restart.
+  Auto-unseal is planned in
+  [CHG-2026-11-29](docs/changes/CHG-2026-11-29-vault-auto-unseal.md).
+- **Monitoring runs on the same host**, and nothing outside it detects that
+  Prometheus or the host is down. An external dead man's switch is planned
+  in the same change. Alerts go to ntfy, a best-effort push service, not a
+  paging system with escalation.
+- **Backups:** etcd snapshots are kept on the host (outside the VMs). The
+  Vault snapshot, the DR key and the host PKI are on one USB disk, with no
+  second off-site copy yet.
+- **API failover:** costs 3.6–5.3 s; a dead API server causes about 16 s of
+  partial failure until HAProxy removes it (tuning recorded, not applied).
 - Local testing does not establish cloud-scale networking or resilience.
-- Compute and memory constrain workload and monitoring capacity.
-- Kubernetes bootstrap, Cilium networking and Flux reconciliation remain
-  subject to implementation and validation.
-- End-to-end API availability through the VIP has been measured under
-  load-balancer and control-plane failures (see the game day). Failover
-  costs 3.6–5.3 s; a dead API server causes ~16 s of partial failure until
-  HAProxy removes it (tuning recommendation recorded, not applied).
-- A full cluster restore from an etcd snapshot has not been exercised; only an
-  isolated restore of the snapshot has.
-- Monitoring runs on the engineering host, not in the cluster (worker
-  capacity and storage do not allow it yet; see the migration path in
-  [docs/monitoring](docs/monitoring/README.md)). Alerts go to ntfy, a
-  best-effort public push service, not a paging system with escalation.
-  Prometheus failing is not detected (no external dead man's switch yet),
-  and there are no Kubernetes object or VM metrics yet.
 
 ## Worker replacement recovery
 
@@ -248,6 +272,15 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/hosts.y
 ```
 
 The playbook refuses to act unless that exact condition is present.
+
+## Disaster recovery
+
+The full-platform DR is scripted in `scripts/dr/`. Every phase is a dry run
+unless given `--execute`; the destroy step also needs a GO preflight and a
+typed confirmation. Each run keeps its evidence (state before and after,
+every command with its time, test logs) in one directory. See the
+[run sheet](docs/dr/DR-PLAN-full-platform.md#5a-automation-scriptsdr) and the
+[2026-11-29 results](docs/dr/DR-PLAN-full-platform.md#9-results-2026-11-29).
 
 ## Continuous integration
 

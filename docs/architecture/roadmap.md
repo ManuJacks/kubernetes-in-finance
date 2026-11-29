@@ -19,6 +19,10 @@ regulatory compliance or a production banking platform.
 
 ## Roadmap
 
+Ticked items have evidence linked from the
+[platform assurance](../assurance/PLATFORM_ASSURANCE.md) table, which is the
+authoritative status (last reviewed 2026-11-29).
+
 ### 1. Infrastructure foundation
 
 - [x] Provision infrastructure reproducibly through Terraform.
@@ -27,20 +31,20 @@ regulatory compliance or a production banking platform.
 - [x] Provision three control-plane and two worker VMs.
 - [x] Deploy dedicated HAProxy load balancers.
 - [x] Validate Keepalived VIP failover.
-- [ ] Document infrastructure recovery procedures.
+- [x] Document infrastructure recovery procedures.
 
 ### 2. Highly available Kubernetes
 
-- [ ] Bootstrap three control-plane nodes with stacked etcd.
-- [ ] Join two worker nodes.
-- [ ] Route the Kubernetes API through the load-balancer VIP.
-- [ ] Validate control-plane and etcd health.
-- [ ] Test control-plane failure and recovery.
+- [x] Bootstrap three control-plane nodes with stacked etcd.
+- [x] Join two worker nodes.
+- [x] Route the Kubernetes API through the load-balancer VIP.
+- [x] Validate control-plane and etcd health.
+- [x] Test control-plane failure and recovery.
 
 ### 3. Networking and traffic control
 
-- [ ] Deploy Cilium with eBPF kube-proxy replacement.
-- [ ] Validate pod-to-pod and cross-node connectivity.
+- [x] Deploy Cilium with eBPF kube-proxy replacement.
+- [x] Validate pod-to-pod and cross-node connectivity.
 - [ ] Validate Kubernetes Service routing and DNS.
 - [ ] Implement default-deny network policies.
 - [ ] Introduce Hubble for network flow visibility.
@@ -66,18 +70,18 @@ the existing deployment first.
 ### 4. Observability and operations
 
 - [ ] Establish centralized log collection.
-- [ ] Deploy Prometheus and Alertmanager.
-- [ ] Deploy Grafana, Node Exporter and kube-state-metrics.
-- [ ] Monitor control-plane, node, workload and critical service health.
-- [ ] Define actionable alerts, severity and response expectations.
-- [ ] Create operational dashboards and incident runbooks.
-- [ ] Document observability limitations and monitoring failure modes.
+- [x] Deploy Prometheus and Alertmanager.
+- [x] Deploy Grafana, Node Exporter and kube-state-metrics.
+- [x] Monitor control-plane, node, workload and critical service health.
+- [x] Define actionable alerts, severity and response expectations.
+- [x] Create operational dashboards and incident runbooks.
+- [x] Document observability limitations and monitoring failure modes.
 
 ### 5. Security foundation
 
 - [ ] Define least-privilege Kubernetes RBAC.
 - [ ] Separate platform administration from workload identities.
-- [ ] Establish secret handling and rotation practices.
+- [x] Establish secret handling and rotation practices.
 - [ ] Enforce workload security standards.
 - [ ] Scan container images and dependencies.
 - [ ] Generate and retain software bills of materials.
@@ -89,7 +93,7 @@ the existing deployment first.
 - [ ] Map relevant OSFI guidance to demonstrable engineering controls.
 - [ ] Establish auditable change approval and production promotion.
 - [ ] Demonstrate separation of duties.
-- [ ] Enable and protect Kubernetes audit evidence.
+- [x] Enable and protect Kubernetes audit evidence.
 - [ ] Record deployment identity, approval and release history.
 - [ ] Document third-party and software supply-chain risks.
 - [ ] Define evidence retention and access expectations.
@@ -99,9 +103,9 @@ the existing deployment first.
 - [ ] Define workload recovery objectives (RTO and RPO).
 - [x] Back up etcd and document backup protection.
 - [ ] Back up required application and platform state.
-- [ ] Demonstrate restoration from backup.
+- [x] Demonstrate restoration from backup.
 - [ ] Test node, control-plane and networking failures.
-- [ ] Record recovery times, data integrity and remaining limitations.
+- [x] Record recovery times, data integrity and remaining limitations.
 
 ### 8. Financial reference workload
 
@@ -114,12 +118,12 @@ the existing deployment first.
 
 ### 9. Evidence and operational handover
 
-- [ ] Maintain architecture diagrams and decision records.
+- [x] Maintain architecture diagrams and decision records.
 - [ ] Publish reproducible build and deployment instructions.
-- [ ] Maintain failure-injection and recovery test results.
-- [ ] Document known limitations and outstanding risks.
+- [x] Maintain failure-injection and recovery test results.
+- [x] Document known limitations and outstanding risks.
 - [x] Provide runbooks for common operational scenarios.
-- [ ] Link validation evidence to acceptance criteria.
+- [x] Link validation evidence to acceptance criteria.
 
 ### 10. CI/CD and platform lifecycle automation
 
