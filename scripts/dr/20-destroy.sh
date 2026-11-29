@@ -25,16 +25,28 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 dr_confirm "destroy the kif platform"
 dr_phase 1-destroy start
 dr_run terraform -chdir="$KIF_REPO/terraform" destroy -auto-approve
+# Re-runnable: if multipassd crashes mid-destroy (it did on a stop on
+# 2026-11-22), restart it (sudo snap restart multipass) and run this again;
+# Terraform skips deleted nodes and the steps below skip what is already gone.
+exists_or_dry() { [ "$EXECUTE" -eq 0 ] || "$@" >/dev/null 2>&1; }
 for lb in $LBS; do
-    dr_run multipass stop "$lb"
-    dr_run multipass delete --purge "$lb"
+    if exists_or_dry multipass info "$lb"; then
+        dr_run multipass stop "$lb"
+        dr_run multipass delete --purge "$lb"
+    else
+        dr_log "$lb already deleted"
+    fi
 done
 # Vault loses its data, its TLS files and its configuration, so phase 4 must
 # bring all three back from the repository and the USB disk (T5, T6). They
 # are moved aside, never deleted, until phase 6.
 dr_run sudo systemctl stop vault
-dr_run sudo mv /opt/vault/data "/opt/vault/data.dr-$STAMP"
-dr_run sudo mv /opt/vault/tls "/opt/vault/tls.dr-$STAMP"
-dr_run sudo mv /etc/vault.d/vault.hcl "/etc/vault.d/vault.hcl.dr-$STAMP"
+for path in /opt/vault/data /opt/vault/tls /etc/vault.d/vault.hcl; do
+    if exists_or_dry sudo test -e "$path"; then
+        dr_run sudo mv "$path" "$path.dr-$STAMP"
+    else
+        dr_log "$path already moved aside"
+    fi
+done
 echo "$STAMP" >"$RUN/destroy-stamp"
 dr_phase 1-destroy end

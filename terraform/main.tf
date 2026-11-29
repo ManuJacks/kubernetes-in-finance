@@ -60,8 +60,10 @@ locals {
       cpus = 1
       # Running size, resized in place by terraform_data.node_memory.
       memory = "1536M"
-      # Size at launch: part of the VM identity (triggers_replace).
-      launch_memory = "1G"
+      # Size at launch: part of the VM identity (triggers_replace). Equal to
+      # memory, so a fresh build (DR) needs no resize: a resize drains the
+      # node, which needs a running cluster (DR finding T18).
+      launch_memory = "1536M"
       disk          = "20G"
     }
     worker2 = {
@@ -71,8 +73,10 @@ locals {
       cpus = 1
       # Running size, resized in place by terraform_data.node_memory.
       memory = "1536M"
-      # Size at launch: part of the VM identity (triggers_replace).
-      launch_memory = "1G"
+      # Size at launch: part of the VM identity (triggers_replace). Equal to
+      # memory, so a fresh build (DR) needs no resize: a resize drains the
+      # node, which needs a running cluster (DR finding T18).
+      launch_memory = "1536M"
       disk          = "20G"
     }
   }
