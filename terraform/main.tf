@@ -90,7 +90,7 @@ locals {
       cpus            = 1
       memory_bytes    = 731987968
       disk_bytes      = 5120138752
-      management_ip   = "10.97.1.141"
+      management_ip   = "10.97.1.162"
       frontend_ip     = "10.97.3.11"
       frontend_bridge = "br-api-frontend"
       api_vip         = "10.97.3.100"
@@ -101,7 +101,7 @@ locals {
       cpus            = 1
       memory_bytes    = 731987968
       disk_bytes      = 5120138752
-      management_ip   = "10.97.2.242"
+      management_ip   = "10.97.2.15"
       frontend_ip     = "10.97.3.12"
       frontend_bridge = "br-api-frontend"
       api_vip         = "10.97.3.100"

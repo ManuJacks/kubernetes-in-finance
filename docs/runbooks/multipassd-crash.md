@@ -38,7 +38,7 @@ kubectl get nodes                                  # all Ready; uncordon if a ch
 ansible all -i ansible/inventory/hosts.yml -b -m shell -a 'chronyc tracking | grep "System time"'
 # etcd: all three members on the same raft term and applied index
 ansible tf-ha-control1 -i ansible/inventory/hosts.yml -b -m shell -a \
-  'etcdctl --endpoints=https://10.97.0.16:2379,https://10.97.1.160:2379,https://10.97.2.213:2379 \
+  'etcdctl --endpoints=https://10.97.0.17:2379,https://10.97.1.51:2379,https://10.97.2.238:2379 \
    --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt \
    --key=/etc/kubernetes/pki/etcd/server.key endpoint status -w table'
 ```

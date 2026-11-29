@@ -35,18 +35,18 @@ The frontend network uses subnet `10.97.3.0/24`. The API virtual IP is
 
 | Node | Role | Zone | Management IP |
 |---|---|---|---|
-| tf-ha-control1 | Control plane / etcd | zone1 | 10.97.0.16 |
-| tf-ha-control2 | Control plane / etcd | zone2 | 10.97.1.160 |
-| tf-ha-control3 | Control plane / etcd | zone3 | 10.97.2.213 |
-| tf-ha-worker1 | Application workloads | zone1 | 10.97.0.2 |
+| tf-ha-control1 | Control plane / etcd | zone1 | 10.97.0.17 |
+| tf-ha-control2 | Control plane / etcd | zone2 | 10.97.1.51 |
+| tf-ha-control3 | Control plane / etcd | zone3 | 10.97.2.238 |
+| tf-ha-worker1 | Application workloads | zone1 | 10.97.0.82 |
 | tf-ha-worker2 | Application workloads | zone2 | 10.97.1.111 |
 
 ### Load balancers
 
 | VM | Zone | Management IP | Frontend IP | VRRP priority |
 |---|---|---|---|---|
-| api-lb1-new | zone2 | 10.97.1.141 | 10.97.3.11 | 150 |
-| api-lb2-new | zone3 | 10.97.2.242 | 10.97.3.12 | 100 |
+| api-lb1-new | zone2 | 10.97.1.162 | 10.97.3.11 | 150 |
+| api-lb2-new | zone3 | 10.97.2.15 | 10.97.3.12 | 100 |
 
 Both load balancers use Keepalived with VRRP virtual router ID 51.
 LB1 has higher priority; LB2 is configured as BACKUP.

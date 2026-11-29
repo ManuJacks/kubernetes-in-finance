@@ -39,11 +39,11 @@ networking layers are healthy.
 
 | Node | Address | Role |
 |---|---|---|
-| tf-ha-control1 | 10.97.0.16 | Control plane |
-| tf-ha-control2 | 10.97.1.160 | Control plane |
-| tf-ha-control3 | 10.97.2.213 | Control plane |
-| tf-ha-worker1 | 10.97.0.2 | Worker |
-| tf-ha-worker2 | 10.97.1.76 | Worker (current DHCP address; verify before use) |
+| tf-ha-control1 | 10.97.0.17 | Control plane |
+| tf-ha-control2 | 10.97.1.51 | Control plane |
+| tf-ha-control3 | 10.97.2.238 | Control plane |
+| tf-ha-worker1 | 10.97.0.82 | Worker |
+| tf-ha-worker2 | 10.97.1.4 | Worker (current DHCP address; verify before use) |
 
 ### Kubernetes network ranges
 
@@ -69,8 +69,8 @@ Set a shell variable before running cluster commands:
 From the Linux host:
 
     ping -c 3 10.97.1.111
-    ping -c 3 10.97.2.213
-    ping -c 3 10.97.0.2
+    ping -c 3 10.97.2.238
+    ping -c 3 10.97.0.82
 
 Expected result:
 
@@ -281,7 +281,7 @@ Expected result:
 
 Example observed packet:
 
-    10.97.0.2:41875 > 10.97.1.160:8472
+    10.97.0.82:41875 > 10.97.1.51:8472
 
 This demonstrates preservation of the worker1 source address.
 

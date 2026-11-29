@@ -17,8 +17,8 @@ haproxy_balance_algorithm: roundrobin
 # Kubernetes API backends
 kubernetes_api_servers:
   - name: control1
-    address: 10.97.0.16
+    address: 10.97.0.17
   - name: control2
-    address: 10.97.1.160
+    address: 10.97.1.51
   - name: control3
-    address: 10.97.2.213
+    address: 10.97.2.238
