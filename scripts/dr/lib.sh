@@ -101,17 +101,24 @@ dr_playbook() { # <playbook name> [ansible-playbook args...]
 dr_timing_report() {
     python3 - "$(dr_run_dir)/timing.tsv" <<'PY'
 import csv, sys
-rows = list(csv.DictReader(open(sys.argv[1]), delimiter="\t"))
-start, end, status = {}, {}, {}
+rows = [r for r in csv.DictReader(open(sys.argv[1]), delimiter="\t") if r["status"] != "dry-run"]
+# A phase that was re-run after a failure is timed from its first start to its
+# last end, and the attempts are counted: the real time to recover.
+first, last, status, attempts = {}, {}, {}, {}
 for r in rows:
-    (start if r["event"] == "start" else end)[r["phase"]] = r
-    if r["event"] == "end":
-        status[r["phase"]] = r["status"]
-print("| Phase | Start (UTC) | End (UTC) | Duration | Status |")
-print("|---|---|---|---|---|")
-for p, s in start.items():
-    e = end.get(p)
-    dur = f"{(int(e['epoch']) - int(s['epoch'])) // 60} min {(int(e['epoch']) - int(s['epoch'])) % 60} s" if e else "running"
-    print(f"| {p} | {s['utc']} | {e['utc'] if e else ''} | {dur} | {status.get(p, s['status'])} |")
+    p = r["phase"]
+    if r["event"] == "start":
+        first.setdefault(p, r)
+        attempts[p] = attempts.get(p, 0) + 1
+    else:
+        last[p] = r
+        status[p] = r["status"]
+print("| Phase | Start (UTC) | End (UTC) | Duration | Attempts | Status |")
+print("|---|---|---|---|---|---|")
+for p, s in first.items():
+    e = last.get(p)
+    d = int(e["epoch"]) - int(s["epoch"]) if e else None
+    dur = f"{d // 60} min {d % 60} s" if e else "running"
+    print(f"| {p} | {s['utc']} | {e['utc'] if e else ''} | {dur} | {attempts[p]} | {status.get(p, 'running')} |")
 PY
 }

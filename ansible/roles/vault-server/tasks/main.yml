@@ -89,3 +89,6 @@
     name: vault
     enabled: true
     state: started
+    # A package upgrade can leave the loaded unit older than the file on
+    # disk (seen in the 2026-11-29 DR); start from the file on disk.
+    daemon_reload: true

@@ -37,13 +37,11 @@ case "$ACTION" in
       echo "ERROR: SSH public key not readable: $SSH_PUBLIC_KEY_PATH" >&2
       exit 1
     fi
-    CLOUD_INIT_FILE="$(mktemp)"
-    trap 'rm -f "$CLOUD_INIT_FILE"' EXIT
-    {
-      echo '#cloud-config'
-      echo 'ssh_authorized_keys:'
-      printf '  - %s\n' "$(<"$SSH_PUBLIC_KEY_PATH")"
-    } > "$CLOUD_INIT_FILE"
+    # Cloud-init goes to multipass on stdin: the multipass snap has a private
+    # /tmp, so it cannot read a mktemp file (DR finding T19).
+    CLOUD_INIT="#cloud-config
+ssh_authorized_keys:
+  - $(<"$SSH_PUBLIC_KEY_PATH")"
 
     if multipass info "$NAME" >/dev/null 2>&1; then
       echo "ERROR: $NAME already exists. Refusing to overwrite it." >&2
@@ -62,8 +60,8 @@ case "$ACTION" in
       --cpus "$CPUS" \
       --memory "$MEMORY" \
       --disk "$DISK" \
-      --cloud-init "$CLOUD_INIT_FILE" \
-      "$IMAGE"
+      --cloud-init - \
+      "$IMAGE" <<<"$CLOUD_INIT"
     ;;
 
   destroy)

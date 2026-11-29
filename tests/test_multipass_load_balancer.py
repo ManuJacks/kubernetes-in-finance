@@ -17,11 +17,12 @@ case "$1" in
   list) echo '{"list": []}' ;;
   launch)
     touch "$CALLS.launched"
-    for a in "$@"; do case "$prev" in --cloud-init) cp "$a" "$CALLS.cloud-init" ;; esac; prev="$a"; done ;;
+    for a in "$@"; do case "$prev" in --cloud-init) [ "$a" = - ] && cat > "$CALLS.cloud-init" ;; esac; prev="$a"; done ;;
   exec)
     case "$*" in
       *"ip -4 -o addr show dev eth1"*) echo "3: eth1 inet $FAKE_IP/24 brd 10.97.3.255" ;;
-      *"tee"*) cat >/dev/null ;;
+      *"/sys/class/net"*) echo "ens4 52:54:00:10:3f:96" ;;
+      *"tee"*) cat > "$CALLS.netplan" ;;
     esac ;;
 esac
 exit 0
@@ -57,6 +58,7 @@ def lb(tmp_path):
 
     run.calls = lambda: calls.read_text()
     run.cloud_init = lambda: (tmp_path / "calls.cloud-init").read_text()
+    run.netplan = lambda: (tmp_path / "calls.netplan").read_text()
     return run
 
 
@@ -95,3 +97,12 @@ def test_lb_gets_the_ansible_ssh_key(lb):
     cloud_init = lb.cloud_init()
     assert cloud_init.startswith("#cloud-config")
     assert "ssh-ed25519 AAAATESTKEY ansible@kif" in cloud_init
+
+
+def test_frontend_nic_is_matched_by_mac_and_named_eth1(lb):
+    """DR T21: the second NIC is ens4 on 26.04.1, and keepalived expects eth1."""
+    result = lb("api-lb1-new", "10.97.3.11", rebuild="1")
+    assert result.returncode == 0, result.stderr
+    netplan = lb.netplan()
+    assert 'macaddress: "52:54:00:10:3f:96"' in netplan and "set-name: eth1" in netplan
+    assert "10.97.3.11/24" in netplan

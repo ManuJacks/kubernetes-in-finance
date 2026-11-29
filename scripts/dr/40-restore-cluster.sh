@@ -18,6 +18,9 @@ SHM=/dev/shm/kif-dr
 PKI_TAR="$SHM/cluster-pki.tar"
 
 dr_phase 3-cluster start
+# The decrypted PKI must not outlive the script, even when a step fails
+# (DR finding T24: a failed run left it in /dev/shm).
+[ "$EXECUTE" -eq 1 ] && trap 'shred -u "$PKI_TAR" 2>/dev/null || true' EXIT
 dr_run install -d -m 0700 "$SHM"
 # Newest archive from any control plane: they hold the same PKI.
 dr_run bash -c "sudo sh -c 'ls -t /srv/k8s-etcd-backups/cluster-pki-*.tar.gpg | head -1 | xargs cat' | gpg --decrypt >'$PKI_TAR'"

@@ -171,10 +171,15 @@ def test_timing_report(dry):
     tsv = dry.run_dir / "timing.tsv"
     tsv.write_text("phase\tevent\tutc\tepoch\tstatus\n"
                    "1-destroy\tstart\t2026-11-29T10:00:00Z\t1000\tok\n"
-                   "1-destroy\tend\t2026-11-29T10:04:05Z\t1245\tok\n")
+                   "1-destroy\tend\t2026-11-29T10:04:05Z\t1245\tok\n"
+                   "2-rebuild\tstart\t2026-11-29T10:05:00Z\t1300\tok\n"
+                   "2-rebuild\tstart\t2026-11-29T10:15:00Z\t1900\tok\n"
+                   "2-rebuild\tend\t2026-11-29T10:20:00Z\t2200\tok\n")
     out = subprocess.run(["bash", "-c", f'DR_RUN_DIR="{dry.run_dir}"; . "{DR}/lib.sh"; dr_timing_report'],
                          capture_output=True, text=True).stdout
-    assert "| 1-destroy | 2026-11-29T10:00:00Z | 2026-11-29T10:04:05Z | 4 min 5 s | ok |" in out
+    assert "| 1-destroy | 2026-11-29T10:00:00Z | 2026-11-29T10:04:05Z | 4 min 5 s | 1 | ok |" in out
+    # a re-run phase is timed from its first start, with the attempts counted
+    assert "| 2-rebuild | 2026-11-29T10:05:00Z | 2026-11-29T10:20:00Z | 15 min 0 s | 2 | ok |" in out
 
 
 def test_destroy_previews_even_when_not_go(dry):

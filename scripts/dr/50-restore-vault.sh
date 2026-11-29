@@ -23,6 +23,13 @@ HOST_PKI="$(ls -t "$DR_USB"/kif-dr/kif-host-pki-*.tar.gpg 2>/dev/null | head -1)
 [ -n "$HOST_PKI" ] || dr_die "no host PKI archive on $DR_USB"
 
 dr_phase 4-vault start
+# Decrypted TLS keys, the snapshot and the throwaway root token must not
+# outlive the script, even when a step fails (as T24 in phase 3).
+cleanup() {
+    rm -rf "$SHM/host-pki"
+    shred -u "$SHM/vault.snap" "$SHM/temp-init.json" 2>/dev/null || true
+}
+[ "$EXECUTE" -eq 1 ] && trap cleanup EXIT
 dr_run install -d -m 0700 "$SHM/host-pki"
 dr_run bash -c "gpg --decrypt '$HOST_PKI' | tar -C '$SHM/host-pki' -xf - opt/vault/tls"
 dr_playbook 16-vault-server.yml --ask-become-pass -e "vault_tls_source_dir=$SHM/host-pki/opt/vault/tls"

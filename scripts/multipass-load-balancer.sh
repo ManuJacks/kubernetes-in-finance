@@ -121,13 +121,11 @@ if [[ ! -r "$SSH_PUBLIC_KEY_PATH" ]]; then
   echo "ERROR: SSH public key not readable: $SSH_PUBLIC_KEY_PATH" >&2
   exit 1
 fi
-CLOUD_INIT_FILE="$(mktemp)"
-trap 'rm -f "$CLOUD_INIT_FILE"' EXIT
-{
-  echo '#cloud-config'
-  echo 'ssh_authorized_keys:'
-  printf '  - %s\n' "$(<"$SSH_PUBLIC_KEY_PATH")"
-} > "$CLOUD_INIT_FILE"
+# Cloud-init goes to multipass on stdin: the multipass snap has a private
+# /tmp, so it cannot read a mktemp file (DR finding T19).
+CLOUD_INIT="#cloud-config
+ssh_authorized_keys:
+  - $(<"$SSH_PUBLIC_KEY_PATH")"
 
 multipass launch \
   --name "$NAME" \
@@ -136,23 +134,38 @@ multipass launch \
   --memory "$MEMORY" \
   --disk "$DISK" \
   --network "name=$BRIDGE,mode=manual" \
-  --cloud-init "$CLOUD_INIT_FILE" \
-  "$IMAGE"
+  --cloud-init - \
+  "$IMAGE" <<<"$CLOUD_INIT"
 
-if ! multipass exec "$NAME" -- ip link show dev eth1 >/dev/null 2>&1; then
-  echo "ERROR: Expected frontend interface eth1 was not found." >&2
+# The frontend NIC is the one interface that is neither lo nor the DHCP
+# management interface. Its kernel name depends on the image (eth1 on older
+# images, ens4 on 26.04.1: DR finding T21), so netplan matches it by MAC
+# address and names it eth1, the name keepalived is configured with.
+# shellcheck disable=SC2016  # expands in the VM
+FRONTEND_NICS="$(multipass exec "$NAME" -- sh -c '
+  mgmt=$(ip -o route show default | awk "{for (i = 1; i < NF; i++) if (\$i == \"dev\") {print \$(i + 1); exit}}")
+  for d in /sys/class/net/*; do
+    n=${d##*/}
+    [ "$n" = lo ] || [ "$n" = "$mgmt" ] || echo "$n $(cat "$d/address")"
+  done' </dev/null)"
+if [[ "$(grep -c . <<<"$FRONTEND_NICS")" -ne 1 ]]; then
+  echo "ERROR: expected exactly one frontend interface, found: ${FRONTEND_NICS:-none}" >&2
   echo "VM $NAME was left in place for investigation; it was not deleted." >&2
   exit 1
 fi
+read -r FRONTEND_NIC FRONTEND_MAC <<<"$FRONTEND_NICS"
 
-echo "Configuring static frontend address on eth1"
+echo "Configuring static frontend address on $FRONTEND_NIC ($FRONTEND_MAC), named eth1"
 
 multipass exec "$NAME" -- sudo tee \
   /etc/netplan/60-load-balancer-frontend.yaml >/dev/null <<NETPLAN
 network:
   version: 2
   ethernets:
-    eth1:
+    frontend:
+      match:
+        macaddress: "${FRONTEND_MAC}"
+      set-name: eth1
       dhcp4: false
       dhcp6: false
       optional: true
@@ -165,6 +178,18 @@ multipass exec "$NAME" -- sudo chmod 600 \
 
 multipass exec "$NAME" -- sudo netplan generate
 multipass exec "$NAME" -- sudo netplan apply
+if ! multipass exec "$NAME" -- ip link show dev eth1 >/dev/null 2>&1 </dev/null; then
+  # The rename applies at boot when the interface was already up. Reboot from
+  # inside the guest (never multipass stop/restart: multipassd 1.17.2 crashed
+  # on a stop on 2026-11-22).
+  echo "Rebooting $NAME so the frontend interface is renamed to eth1"
+  multipass exec "$NAME" -- sudo systemctl reboot </dev/null || true
+  sleep 10
+  for _ in $(seq 60); do
+    multipass exec "$NAME" -- true </dev/null 2>/dev/null && break
+    sleep 5
+  done
+fi
 
 if ! multipass exec "$NAME" -- \
   ip -4 -o addr show dev eth1 | grep -Fq "$FRONTEND_IP/24"; then
