@@ -60,8 +60,10 @@ locals {
       cpus = 1
       # Running size, resized in place by terraform_data.node_memory.
       memory = "1536M"
-      # Size at launch: part of the VM identity (triggers_replace).
-      launch_memory = "1G"
+      # Size at launch: part of the VM identity (triggers_replace). Equal to
+      # memory, so a fresh build (DR) needs no resize: a resize drains the
+      # node, which needs a running cluster (DR finding T18).
+      launch_memory = "1536M"
       disk          = "20G"
     }
     worker2 = {
@@ -71,8 +73,10 @@ locals {
       cpus = 1
       # Running size, resized in place by terraform_data.node_memory.
       memory = "1536M"
-      # Size at launch: part of the VM identity (triggers_replace).
-      launch_memory = "1G"
+      # Size at launch: part of the VM identity (triggers_replace). Equal to
+      # memory, so a fresh build (DR) needs no resize: a resize drains the
+      # node, which needs a running cluster (DR finding T18).
+      launch_memory = "1536M"
       disk          = "20G"
     }
   }
@@ -86,7 +90,7 @@ locals {
       cpus            = 1
       memory_bytes    = 731987968
       disk_bytes      = 5120138752
-      management_ip   = "10.97.1.141"
+      management_ip   = "10.97.1.162"
       frontend_ip     = "10.97.3.11"
       frontend_bridge = "br-api-frontend"
       api_vip         = "10.97.3.100"
@@ -97,7 +101,7 @@ locals {
       cpus            = 1
       memory_bytes    = 731987968
       disk_bytes      = 5120138752
-      management_ip   = "10.97.2.242"
+      management_ip   = "10.97.2.15"
       frontend_ip     = "10.97.3.12"
       frontend_bridge = "br-api-frontend"
       api_vip         = "10.97.3.100"
@@ -166,9 +170,10 @@ resource "terraform_data" "load_balancer_vm" {
     each.value.name,
     each.value.zone,
     each.value.cpus,
-    # launch_memory, not memory: changing the running size must resize the VM
-    # in place (node_memory below), never destroy and recreate it.
-    each.value.launch_memory,
+    # Load balancers have no launch_memory/memory split (nodes do); this list
+    # referenced launch_memory, so any create request failed at plan time
+    # ("Unsupported attribute"). DR plan T14.
+    each.value.memory,
     each.value.disk,
     each.value.frontend_ip,
     var.ubuntu_image

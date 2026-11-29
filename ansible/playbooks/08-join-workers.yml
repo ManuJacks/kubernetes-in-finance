@@ -103,6 +103,17 @@
         - worker_local_membership.stat.exists
         - worker_node_lookup.rc == 0
 
+    - name: Stop the unconfigured kubelet before kubeadm join
+      # kubelet 1.36 runs standalone without a config and holds port 10250,
+      # which fails kubeadm's preflight; kubeadm starts it again with its
+      # configuration (DR finding T24).
+      ansible.builtin.systemd_service:
+        name: kubelet
+        state: stopped
+      when:
+        - worker_node_lookup.rc != 0
+        - not worker_local_membership.stat.exists
+
     - name: Join worker to Kubernetes
       ansible.builtin.command:
         argv:

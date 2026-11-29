@@ -81,8 +81,33 @@ The three requests match the smoke test in §3: the login is attributed to
 `debug-system/prod-debug-sa` with `production-debug-secrets`, the
 application read succeeds, and the database read is recorded as denied.
 
-## 5. Pending: 24-hour re-run
+## 5. 24-hour re-run (requirement)
 
 Vault cannot return the reviewer JWT, so whether it expires can only be shown
 by a login that still works later. Re-run the smoke test no earlier than
 2026-11-29T00:15Z (2026-11-28 19:15 EST) and add the output here as §6.
+
+## 6. 24-hour re-run
+
+Run 2026-11-29T19:36:55Z, 43 h 21 min after the reviewer credential was
+configured (2026-11-28T00:15Z), with no Vault configuration change between:
+
+```console
+$ VAULT_INTERNAL_CA_FILE=/usr/local/share/ca-certificates/kif-internal-root-ca.crt \
+    scripts/vault-kubernetes-smoke-test.sh
+Creating temporary CA ConfigMap and smoke-test pod...
+{
+  "authenticated": true,
+  "lease_duration": 900,
+  "policies": [
+    "default",
+    "production-debug-secrets"
+  ]
+}
+application_path_http_status=200
+database_path_http_status=403
+Vault Kubernetes smoke test passed; temporary resources will be removed.
+```
+
+The login still succeeds well past 24 h, so Vault is using the long-lived
+reviewer credential, not an expiring projected token.

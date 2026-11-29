@@ -157,3 +157,12 @@ def test_terraform_never_replaces_a_vm_for_a_memory_change():
     assert "launch_memory" in triggers
     assert "each.value.memory" not in triggers
     assert 'multipass-node.sh\' resize' in tf
+
+
+def test_a_fresh_build_needs_no_resize():
+    """DR T18: launch at the running size, or terraform apply on an empty
+    state triggers a drain-based resize before any cluster exists."""
+    tf = (ROOT / "terraform" / "main.tf").read_text()
+    pairs = re.findall(r'memory = "([^"]+)"\s*\n(?:\s*#.*\n)*\s*launch_memory = "([^"]+)"', tf)
+    assert len(pairs) == 5, pairs
+    assert all(running == launch for running, launch in pairs), pairs

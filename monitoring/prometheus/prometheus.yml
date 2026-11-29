@@ -59,9 +59,9 @@ scrape_configs:
       module: [k8s_readyz]
     static_configs:
       - targets:
-          - https://10.97.0.16:6443/readyz
-          - https://10.97.1.160:6443/readyz
-          - https://10.97.2.213:6443/readyz
+          - https://10.97.0.17:6443/readyz
+          - https://10.97.1.51:6443/readyz
+          - https://10.97.2.238:6443/readyz
     relabel_configs: *blackbox_relabel
 
   # Vault health (ADR-007): sealed or down is a page (rules/vault.yml).

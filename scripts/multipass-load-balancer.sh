@@ -40,10 +40,26 @@ if (( LAST_OCTET < 1 || LAST_OCTET > 254 )); then
   exit 1
 fi
 
+# 10.97.3.11 and .12 belong to the two recorded load balancers. A new load
+# balancer may not take them, but rebuilding a recorded one after it was lost
+# (DR plan T15) must: LB_REBUILD=1 allows exactly the recorded address for
+# that name, nothing else.
 case "$FRONTEND_IP" in
-  10.97.3.11|10.97.3.12|"$VIP")
-    echo "ERROR: Frontend IP $FRONTEND_IP is reserved." >&2
+  "$VIP")
+    echo "ERROR: Frontend IP $FRONTEND_IP is the API VIP." >&2
     exit 1
+    ;;
+  10.97.3.11|10.97.3.12)
+    case "${LB_REBUILD:-0}:$NAME:$FRONTEND_IP" in
+      1:api-lb1-new:10.97.3.11|1:api-lb2-new:10.97.3.12)
+        echo "Rebuilding recorded load balancer $NAME with its recorded address $FRONTEND_IP"
+        ;;
+      *)
+        echo "ERROR: Frontend IP $FRONTEND_IP is reserved for a recorded load balancer" >&2
+        echo "       (set LB_REBUILD=1 only to rebuild that exact VM)." >&2
+        exit 1
+        ;;
+    esac
     ;;
 esac
 
@@ -97,6 +113,20 @@ echo "Management interface: DHCP"
 echo "Frontend bridge: $BRIDGE"
 echo "Frontend address: $FRONTEND_IP/24"
 
+# Same SSH key as the Kubernetes nodes (multipass-node.sh), so Ansible can
+# configure the VM. Without it a rebuilt load balancer is unreachable for
+# 02-load-balancers.yml (DR plan T16).
+SSH_PUBLIC_KEY_PATH="${K8S_FINANCE_SSH_PUBLIC_KEY:-$HOME/.ssh/id_ed25519_k8s_finance_ansible.pub}"
+if [[ ! -r "$SSH_PUBLIC_KEY_PATH" ]]; then
+  echo "ERROR: SSH public key not readable: $SSH_PUBLIC_KEY_PATH" >&2
+  exit 1
+fi
+# Cloud-init goes to multipass on stdin: the multipass snap has a private
+# /tmp, so it cannot read a mktemp file (DR finding T19).
+CLOUD_INIT="#cloud-config
+ssh_authorized_keys:
+  - $(<"$SSH_PUBLIC_KEY_PATH")"
+
 multipass launch \
   --name "$NAME" \
   --zone "$ZONE" \
@@ -104,22 +134,38 @@ multipass launch \
   --memory "$MEMORY" \
   --disk "$DISK" \
   --network "name=$BRIDGE,mode=manual" \
-  "$IMAGE"
+  --cloud-init - \
+  "$IMAGE" <<<"$CLOUD_INIT"
 
-if ! multipass exec "$NAME" -- ip link show dev eth1 >/dev/null 2>&1; then
-  echo "ERROR: Expected frontend interface eth1 was not found." >&2
+# The frontend NIC is the one interface that is neither lo nor the DHCP
+# management interface. Its kernel name depends on the image (eth1 on older
+# images, ens4 on 26.04.1: DR finding T21), so netplan matches it by MAC
+# address and names it eth1, the name keepalived is configured with.
+# shellcheck disable=SC2016  # expands in the VM
+FRONTEND_NICS="$(multipass exec "$NAME" -- sh -c '
+  mgmt=$(ip -o route show default | awk "{for (i = 1; i < NF; i++) if (\$i == \"dev\") {print \$(i + 1); exit}}")
+  for d in /sys/class/net/*; do
+    n=${d##*/}
+    [ "$n" = lo ] || [ "$n" = "$mgmt" ] || echo "$n $(cat "$d/address")"
+  done' </dev/null)"
+if [[ "$(grep -c . <<<"$FRONTEND_NICS")" -ne 1 ]]; then
+  echo "ERROR: expected exactly one frontend interface, found: ${FRONTEND_NICS:-none}" >&2
   echo "VM $NAME was left in place for investigation; it was not deleted." >&2
   exit 1
 fi
+read -r FRONTEND_NIC FRONTEND_MAC <<<"$FRONTEND_NICS"
 
-echo "Configuring static frontend address on eth1"
+echo "Configuring static frontend address on $FRONTEND_NIC ($FRONTEND_MAC), named eth1"
 
 multipass exec "$NAME" -- sudo tee \
   /etc/netplan/60-load-balancer-frontend.yaml >/dev/null <<NETPLAN
 network:
   version: 2
   ethernets:
-    eth1:
+    frontend:
+      match:
+        macaddress: "${FRONTEND_MAC}"
+      set-name: eth1
       dhcp4: false
       dhcp6: false
       optional: true
@@ -132,6 +178,18 @@ multipass exec "$NAME" -- sudo chmod 600 \
 
 multipass exec "$NAME" -- sudo netplan generate
 multipass exec "$NAME" -- sudo netplan apply
+if ! multipass exec "$NAME" -- ip link show dev eth1 >/dev/null 2>&1 </dev/null; then
+  # The rename applies at boot when the interface was already up. Reboot from
+  # inside the guest (never multipass stop/restart: multipassd 1.17.2 crashed
+  # on a stop on 2026-11-22).
+  echo "Rebooting $NAME so the frontend interface is renamed to eth1"
+  multipass exec "$NAME" -- sudo systemctl reboot </dev/null || true
+  sleep 10
+  for _ in $(seq 60); do
+    multipass exec "$NAME" -- true </dev/null 2>/dev/null && break
+    sleep 5
+  done
+fi
 
 if ! multipass exec "$NAME" -- \
   ip -4 -o addr show dev eth1 | grep -Fq "$FRONTEND_IP/24"; then

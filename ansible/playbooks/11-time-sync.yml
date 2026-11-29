@@ -18,6 +18,11 @@
   gather_facts: false
   serial: 1
   any_errors_fatal: true
+  vars:
+    # false on a fresh rebuild (DR phase 2), before any cluster exists: the
+    # API and etcd checks below would wait for services that are not there
+    # yet (DR finding T23).
+    time_sync_verify_cluster: true
 
   roles:
     - timesync
@@ -32,7 +37,7 @@
       until: time_sync_livez.status == 200
       retries: 20
       delay: 3
-      when: inventory_hostname in groups['control_plane']
+      when: time_sync_verify_cluster | bool and inventory_hostname in groups['control_plane']
       check_mode: false
 
     - name: Verify local etcd member health
@@ -50,7 +55,7 @@
       until: time_sync_etcd.rc == 0
       retries: 10
       delay: 3
-      when: inventory_hostname in groups['control_plane']
+      when: time_sync_verify_cluster | bool and inventory_hostname in groups['control_plane']
       check_mode: false
 
 - name: Verify cluster-wide clock agreement
