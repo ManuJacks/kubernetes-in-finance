@@ -13,7 +13,7 @@ Written with the production-debug Change template
 | Risk | **High until rehearsed, then Moderate.** The migration restarts Vault, which seals it, and rewrites how its root key is protected. After it, every Vault snapshot can only be decrypted using the cloud key: losing the key or the cloud account loses all Vault data. Mitigated by a fresh USB snapshot first, a full rehearsal on a throwaway Vault, a tested migrate-back, deletion protection and alerts on the key |
 | Change window | Operator present with 3 of 5 unseal shares and sudo; about 1 h; nothing else changing on the host |
 | Pull request | Not yet |
-| Status | **Draft: planning only, not approved.** Open decisions are listed under Next steps |
+| Status | **Deferred 2026-11-30.** Planning only, not approved. Auto-unseal needs a key in an external cloud KMS, and the platform owner has chosen not to take on a cloud account for now. See [Deferral](#deferral) |
 
 ## Justification
 
@@ -163,7 +163,47 @@ step 3.
 - **Root-level operations still need people.** Generating a root token or
   rekeying needs 3 recovery keys. That is intended.
 
-## Next steps (open; to decide later this week)
+## Deferral
+
+**Decision (2026-11-30, platform owner):** not now. Auto-unseal needs the
+root key protected by something off the host, which here means a cloud KMS
+account. The owner does not want to take on a cloud account and its cost
+for now. The plan above stays as written, so the work can resume without
+being designed again.
+
+**What stays true while deferred:**
+
+- Any Vault restart, crash, host reboot or power cut seals Vault until a
+  person enters 3 of 5 shares. Workloads that log in to Vault fail until
+  then; running workloads keep the secrets they already have.
+- `VaultSealed` notifies through ntfy as soon as Prometheus sees it, which
+  is what shortened the 2026-11-27 four-hour outage. It does not help if the
+  whole host is down.
+- Recovery is the existing runbook ([Vault recovery and
+  rotation](../security/VAULT_RECOVERY_AND_ROTATION.md)); the DR plan
+  already assumes the operator is present to unseal.
+- Staff-skills rubric item 13 stays partial.
+
+**Considered and rejected as substitutes:**
+
+- *Transit auto-unseal from a second Vault on the same host:* the second
+  Vault is itself sealed after a reboot, so it moves the problem rather than
+  solving it.
+- *Keeping the unseal shares on the host* (for example a boot-time script):
+  anyone who reads the host's disk could then open Vault. That removes the
+  protection that sealing exists for.
+
+**The dead man's switch does not need a cloud KMS.** Its part of this plan
+(the `Watchdog` route to a heartbeat service) can be split into its own
+change if a free heartbeat service is acceptable; it is deferred with the
+rest until someone decides that.
+
+**Resume when** a cloud account is acceptable (the OCI Always Free or AWS
+options below), or the platform gets a second machine that can hold the
+seal key. Re-read the Next steps then: free-tier terms and prices may have
+changed.
+
+## Next steps (deferred; for when the work resumes)
 
 1. **Cloud provider:** OCI Always Free (proposed: $0 and the native `ocikms`
    seal, but a static API key) or AWS (about $1/month, Roles Anywhere with no

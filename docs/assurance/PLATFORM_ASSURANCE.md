@@ -76,7 +76,7 @@ Rules:
 | Tenant namespaces: Pod Security `restricted` and quotas | **Tested** | `tests/test_tenant_namespaces.py`; [runbook](../runbooks/tenant-namespaces.md) | No recorded live rejection of a non-compliant pod |
 | Vault for secrets, with Kubernetes auth and short-lived tokens | **Proven** | [Vault validation results](../security/VAULT_VALIDATION_RESULTS.md): 13/13 with evidence, including a login 43 h after configuration; passed again after the DR | — |
 | Vault backup and restore | **Proven** | [Restore drill](../runbooks/vault-restore-drill.md#results); restored from the USB snapshot in the DR | One backup copy only (see Recovery) |
-| Vault survives a restart without a human (auto-unseal) | **Designed** | [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md) (draft, decisions open) | Today any restart seals Vault until 3 of 5 shares are entered |
+| Vault survives a restart without a human (auto-unseal) | **Designed** | [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md): planned, **deferred** 2026-11-30 (needs a cloud KMS account, not wanted for now) | Any restart seals Vault until 3 of 5 shares are entered; `VaultSealed` notifies |
 | Kubernetes API audit logging | **Proven** | [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md) and [evidence](../security/evidence/2026-11-27-apiserver-audit.md): grant, revoke, allowed and denied reads attributed; re-applied in the DR | Logs stay on each control plane; no central collection |
 | Secrets kept out of Git | **Proven** | The [CI secret scan](../../.github/workflows/ci.yml) (gitleaks) runs on every push. On 2026-11-28 it flagged a key fingerprint, which was reviewed and allowed with a scoped [`.gitleaksignore`](../../.gitleaksignore) entry | — |
 | Software supply chain (image scanning, SBOM, signatures) | **Not started** | — | — |
@@ -89,7 +89,7 @@ Rules:
 | Workload health (kube-state-metrics) | **Proven** | [Alert review 2026-11-22](../monitoring/alert-reviews/2026-11-22.md): `KubeDeploymentReplicasUnavailable` fired on a real deployment | — |
 | Backup RPO and drill monitoring | **Tested** | `promtool` rule tests in CI; [monitoring KPIs](../monitoring/README.md) | The RPO alert itself has not fired on a real stale backup |
 | Alert delivery (Alertmanager to ntfy) | **Tested** | End-to-end injection test ([monitoring](../monitoring/README.md)) | ntfy is best-effort, with no escalation |
-| Detecting that monitoring itself has failed | **Designed** | [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md) (external dead man's switch) | Today, if Prometheus or the host is down, nothing reports it |
+| Detecting that monitoring itself has failed | **Designed** | [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md) (external dead man's switch): deferred with auto-unseal; it needs no cloud KMS and can be split out | If Prometheus or the host is down, nothing reports it |
 | Central log collection | **Not started** | — | Memory headroom (about 2 GiB on the host) limits options |
 | Distributed tracing | **Not started** | — | No workload emits traces yet; no use case |
 
@@ -120,16 +120,21 @@ Rules:
 
 These come from the gaps above and fit the host's memory headroom:
 
-1. Vault auto-unseal and an external dead man's switch
-   ([CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md)).
-2. Cilium default-deny policies per zone, proven by the compromised-workload
-   drill ([CHG-2026-11-29](../changes/CHG-2026-11-29-network-default-deny.md));
-   then `kube-system`.
-3. A golden-path onboarding workflow: one request creates the namespace,
+1. A golden-path onboarding workflow: one request creates the namespace,
    quota, service account, RBAC, network policies, Vault role and
    monitoring.
-4. Flux (source and kustomize controllers only) to apply onboarding and
+2. Flux (source and kustomize controllers only) to apply onboarding and
    platform changes from Git, with drift detection.
+3. Default-deny network policy for `kube-system` (phase 2 of
+   [ADR-008](../decisions/ADR-008-network-policy.md)), once Flux makes
+   backing out a revert.
+
+Done: Cilium default deny for every namespace but `kube-system`
+([CHG-2026-11-29](../changes/CHG-2026-11-29-network-default-deny.md)).
+
+Deferred: Vault auto-unseal and the external dead man's switch
+([CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md)), until a
+cloud KMS account is acceptable.
 
 ## Keeping this current
 

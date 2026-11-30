@@ -196,11 +196,11 @@ regulatory compliance.
 - **No GitOps yet.** Changes are reviewed in pull requests and change
   records, then applied by hand.
 - **Vault is single-node and needs a person to unseal it** after any restart.
-  Auto-unseal is planned in
-  [CHG-2026-11-29](docs/changes/CHG-2026-11-29-vault-auto-unseal.md).
+  Auto-unseal is planned but deferred: it needs a cloud KMS account
+  ([CHG-2026-11-29](docs/changes/CHG-2026-11-29-vault-auto-unseal.md)).
 - **Monitoring runs on the same host**, and nothing outside it detects that
   Prometheus or the host is down. An external dead man's switch is planned
-  in the same change. Alerts go to ntfy, a best-effort push service, not a
+  in the same change, also deferred. Alerts go to ntfy, a best-effort push service, not a
   paging system with escalation.
 - **Backups:** etcd snapshots are kept on the host (outside the VMs). The
   Vault snapshot, the DR key and the host PKI are on one USB disk, with no
