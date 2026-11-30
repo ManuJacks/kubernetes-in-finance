@@ -1,0 +1,147 @@
+# Error budget policy: Kubernetes API
+
+- **Owner:** platform owner
+- **Applies to:** every change to the platform, and every planned exercise
+- **Rules:** `monitoring/prometheus/rules/api-availability-slo.yml`,
+  `monitoring/prometheus/rules/planned-maintenance.yml`
+- **Adopted:** 2026-11-30, with [CHG-2026-11-30-realistic-error-budget](../changes/CHG-2026-11-30-realistic-error-budget.md)
+
+The budget is a decision tool, not a score. When it is spent, the policy
+says which work stops and which may go ahead.
+
+## The objective
+
+**99%** of the time the host is awake, the Kubernetes API (`/readyz`
+through the VIP) answers, over a rolling 30 days.
+
+| Rule | Why |
+|---|---|
+| **Only awake time counts.** The SLI is the 10-second probe; while the host sleeps there are no probes, so sleep neither spends nor earns budget | The host is a laptop-class workstation that suspends most nights. Nobody can use the platform while it sleeps, so it is not an outage |
+| **The first 5 minutes after a gap don't count** (fewer than 25 of the last 30 probes) | All 8 wakes from 21 to 30 November failed exactly one probe while the VMs resumed. That is the cost of suspending, not a fault to page on. A real outage that starts at resume still counts after 5 minutes |
+| **Declared maintenance doesn't count** (see below) | A planned, announced window is not a surprise to anyone |
+| **The target is 99%, not 99.9%** | Measured: the host is awake about 280 hours per 30 days (9.4 h a day). 99.9% of that is 17 minutes, less than one multipassd crash (12.7 minutes on 2026-11-22). 99% is about **168 minutes**: room for one DR rehearsal or a couple of host incidents, but not for both in one month without consequences |
+
+Unplanned availability from 21 to 30 November, excluding the DR, was
+99.58% (19.4 minutes of failures in 77.7 counted hours). 99% is below what
+the platform achieves on a normal week. The budget is spent only by real
+incidents, or by planned work that wasn't declared.
+
+### Alerts on the budget
+
+Burn rates are calculated on the 280 awake hours, not on 720 calendar hours.
+On calendar hours, a 1-hour window would look like 1/720 of the month
+instead of 1/280.
+
+| Alert | Fires when | Severity |
+|---|---|---|
+| `ApiAvailabilityFastBurn` | 2% of the budget in 1 hour: error ratio > **0.056** over 1 h and 5 m. A full outage pages after about 4.5 minutes | page |
+| `ApiAvailabilitySlowBurn` | 5% of the budget in 6 hours: error ratio > **0.0233** over 6 h and 30 m | page |
+| `ApiAvailabilityBudgetErosion` | Faster than the SLO allows over 3 days | ticket |
+| `ApiAvailabilityBudgetExhausted` | Budget below zero for 1 hour, with at least 24 counted hours in the window | ticket: this policy's freeze applies |
+
+`slo:api_availability:error_budget_remaining_minutes` shows the budget
+in minutes, which is how this policy talks about it.
+
+## Budget states and what they decide
+
+| State | Remaining budget | Changes | Planned disruptive exercises (DR, game day, fault injection on the API path) |
+|---|---|---|---|
+| **Healthy** | ≥ 50% | Normal change control | Allowed, inside a declared window |
+| **Low** | 0–50% | Normal change control, one change in flight at a time. Admission controls start in warn or audit mode | Only if the exercise's expected cost fits in what is left |
+| **Exhausted** | < 0 | **Freeze**, with the exceptions below | **None** |
+| **Not enough data** | Fewer than 24 counted hours | Treated as Low | Treated as Low |
+
+### During a freeze (Exhausted)
+
+Allowed:
+
+1. Fixes for whatever spent the budget.
+2. Security fixes.
+3. Changes that are off the API path and can be undone in one step. The
+   API path is the host and multipass, the load balancers (HAProxy and
+   keepalived), the control-plane VMs, etcd, and kubeadm or kubelet
+   versions. The change record must say why the change is off the path.
+
+Not allowed:
+
+- Any change on the API path: Kubernetes upgrades, load-balancer changes,
+  multipass upgrades, control-plane resizing.
+- Changes whose blast radius is cluster-wide but invisible to this SLO,
+  such as kube-system network policy. This SLO measures only the API, so
+  it would not show the damage.
+- Planned disruptive exercises.
+- In both freeze and Low, new admission controls start in warn or audit
+  mode. They are switched to enforce only after their drill shows no
+  unexpected warnings.
+
+The freeze ends when the remaining budget is back above zero. A freeze can
+be overridden only by the platform owner, recorded in the change record as
+"Error budget exception", with the reason.
+
+### Every change record states the budget
+
+Each change record gets a row: `Error budget at approval | <state>, <remaining
+minutes>, <counted hours>`. A change that the freeze would block cites
+its exception number (1–3 above) or the owner's override.
+
+## Planned maintenance
+
+A window is declared in `monitoring/prometheus/rules/planned-maintenance.yml`,
+in the form that file describes. Rules:
+
+- **Merged to `main` before it starts**, with its change record. A window
+  is never added after the event. That would make the budget meaningless.
+- At most **4 hours** per window and **8 hours** per 30 days.
+  `tests/test_error_budget.py` enforces both limits and the record link.
+- Anything that runs past the window, or causes failures outside it, is
+  counted.
+
+## Not covered
+
+- **Tenant workloads have no SLO.** The probe measures the API only, so a
+  tenant outage, a CoreDNS failure or a broken network policy spends no
+  budget. This is why the freeze also blocks cluster-wide changes the SLO
+  can't see.
+- **The probe runs from the same host as the cluster.** It can't see a
+  failure that takes the host down with it (the
+  [physical host boundary](../problems/PRB-2026-11-22-hypervisor-single-point-of-failure.md)).
+- **The 280-hour constant** is a measurement from the first 9 days.
+  The fortnightly [alert review](../monitoring/alert-review.md) compares it
+  with `sli:api_availability:counted_hours_30d` and adjusts the burn-rate
+  thresholds if they differ by more than 25%.
+
+## Decisions made under this policy
+
+### 2026-11-30: first state, freeze
+
+| | |
+|---|---|
+| State | **Exhausted**: remaining −46% (**−21.5 minutes**), error ratio 1.46% over 77.7 counted hours (Prometheus at 04:41Z). History from 21 November was backfilled with the same SLI rule (`promtool tsdb create-blocks-from rules`), so the window starts at the first probe |
+| What spent it | DR rehearsal 2026-11-29 19:51–20:41Z: **48.5 minutes**. INC multipassd 2026-11-22: 12.7. 2026-11-23 19:18Z: 6.7. Wakes: none (grace). The DR was planned, but it was not declared as a window, so it counts. It is not excluded retroactively |
+| Without the DR | About 58% remaining: Healthy |
+| Projected end of freeze | After about 36 more clean counted hours, around **2026-12-04**, if nothing else fails |
+
+Decisions:
+
+1. **Branch protection on `main`**
+   (`CHG-2026-11-30-branch-protection`):
+   allowed, exception 3. It changes GitHub only, and nothing on the cluster
+   or the host.
+2. **Flux, source and kustomize controllers**
+   (`CHG-2026-11-30-flux-gitops`):
+   allowed, exception 3. The controllers run on the workers and apply the
+   tenant, admission and network-policy objects already in `main`. None of
+   these are on the API path. Undone with `kubectl delete -k kubernetes/flux`;
+   the objects it manages stay in place.
+3. **Image signature verification**
+   (`CHG-2026-11-30-image-verification`):
+   allowed, exceptions 2 and 3. It applies only in tenant namespaces that
+   opt in, and is off the API path. Because of the freeze it starts in
+   **warn** mode and is switched to enforce only after the drill passes.
+4. **Deferred until the budget is at least Low:** kube-system default deny
+   (phase 2; cluster-wide and invisible to this SLO), and any planned DR or
+   game day. The next exercise that takes the API down must be declared as
+   a window first.
+5. **Lesson:** the DR alone spent the month's budget, because it wasn't
+   declared. From now on, a planned exercise that takes the API down is
+   declared as a window in advance.

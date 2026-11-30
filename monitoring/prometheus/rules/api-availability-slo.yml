@@ -1,76 +1,121 @@
 ---
-# SLO: 99.9% of probes of https://10.97.3.100:6443/readyz succeed over 30 days.
-# Error budget: 0.1% (about 43 minutes per 30 days).
-# Burn-rate alerting follows the multi-window, multi-burn-rate method
-# (Google SRE Workbook, "Alerting on SLOs").
+# SLO: 99% of the time the host is awake, /readyz through the VIP
+# (https://10.97.3.100:6443) answers. Rolling 30 days.
+# Policy: docs/observability/error-budget-policy.md (what the budget decides).
 #
-# Burn-rate pages also require each long window to hold at least half its
-# expected samples (10 s probes). After a gap in Prometheus itself (the host
-# suspended on 2026-11-22 04:21 UTC), one failed probe in a nearly empty window
-# looked like a 5% error rate and paged. A real outage still produces samples
-# (probe_success 0), so this only suppresses alerts computed from too little
-# data. Cost: after such a gap, fast-burn paging resumes once 30 minutes of
-# probes exist (docs/decisions/ADR-006-alerting-policy.md).
+# What is counted (sli:api_availability:good_ratio_30s, one value per 30 s):
+#   - Only time with probe samples. While the host sleeps there are none, so
+#     sleep neither spends nor earns budget: nobody can use the platform then.
+#   - Not the first 5 minutes after a gap (fewer than 25 of the 30 probes of
+#     the last 5 minutes). Every resume cost one failed probe while the VMs
+#     woke (8 of 8 wakes, 2026-11-21 to 2026-11-30). A real outage still
+#     produces failed samples, so it starts counting after 5 minutes.
+#   - Not planned maintenance declared in Git before it starts
+#     (rules/planned-maintenance.yml).
+#
+# Budget: 1% of awake time. At the measured ~280 awake hours per 30 days
+# (9.4 h a day, 2026-11-21 to 2026-11-30) that is about 168 minutes.
+# 99.9% would be 17 minutes: one multipassd crash (12.7 min) nearly spends it.
+#
+# Burn-rate thresholds are set on that 280-hour window (Google SRE Workbook,
+# "Alerting on SLOs", with the window in awake hours, not calendar hours):
+#   fast page:  2% of the budget in 1 h  -> error ratio > 0.02 * 0.01 * 280 / 1 = 0.056
+#   slow page:  5% of the budget in 6 h  -> error ratio > 0.05 * 0.01 * 280 / 6 = 0.0233
+# A full outage pages after about 3.4 minutes of failures plus 1 minute "for".
+#
+# Burn-rate pages also need each long window to hold at least half its
+# expected values: after a gap in Prometheus itself (2026-11-22 04:21 UTC) one
+# failed probe in a nearly empty window looked like a 5% error rate and paged
+# (docs/decisions/ADR-006-alerting-policy.md).
 groups:
   - name: api-availability-sli
     interval: 30s
     rules:
+      - record: sli:api_availability:good_ratio_30s
+        expr: |
+          avg_over_time(probe_success{job="api-vip"}[30s])
+          and on (job, instance)
+          count_over_time(probe_success{job="api-vip"}[5m]) >= 25
+          unless on ()
+          kif:planned_maintenance:active == 1
       - record: sli:api_availability:error_ratio_rate5m
-        expr: 1 - avg_over_time(probe_success{job="api-vip"}[5m])
+        expr: 1 - avg_over_time(sli:api_availability:good_ratio_30s[5m])
       - record: sli:api_availability:error_ratio_rate30m
-        expr: 1 - avg_over_time(probe_success{job="api-vip"}[30m])
+        expr: 1 - avg_over_time(sli:api_availability:good_ratio_30s[30m])
       - record: sli:api_availability:error_ratio_rate1h
-        expr: 1 - avg_over_time(probe_success{job="api-vip"}[1h])
+        expr: 1 - avg_over_time(sli:api_availability:good_ratio_30s[1h])
       - record: sli:api_availability:error_ratio_rate6h
-        expr: 1 - avg_over_time(probe_success{job="api-vip"}[6h])
+        expr: 1 - avg_over_time(sli:api_availability:good_ratio_30s[6h])
       - record: sli:api_availability:error_ratio_rate3d
-        expr: 1 - avg_over_time(probe_success{job="api-vip"}[3d])
+        expr: 1 - avg_over_time(sli:api_availability:good_ratio_30s[3d])
       - record: sli:api_availability:error_ratio_rate30d
-        expr: 1 - avg_over_time(probe_success{job="api-vip"}[30d])
+        expr: 1 - avg_over_time(sli:api_availability:good_ratio_30s[30d])
+      # Counted (awake, outside grace and maintenance) hours in the window.
+      - record: sli:api_availability:counted_hours_30d
+        expr: count_over_time(sli:api_availability:good_ratio_30s[30d]) / 120
       - record: slo:api_availability:error_budget_remaining_ratio
-        expr: 1 - (sli:api_availability:error_ratio_rate30d / 0.001)
+        expr: 1 - (sli:api_availability:error_ratio_rate30d / 0.01)
+      # The same budget in minutes of awake time, as the policy states it.
+      - record: slo:api_availability:error_budget_remaining_minutes
+        expr: |
+          (0.01 - sli:api_availability:error_ratio_rate30d)
+          * sli:api_availability:counted_hours_30d * 60
 
   - name: api-availability-burn-rate
     rules:
       - alert: ApiAvailabilityFastBurn
         expr: |
-          sli:api_availability:error_ratio_rate1h > (14.4 * 0.001)
+          sli:api_availability:error_ratio_rate1h > 0.056
           and
-          sli:api_availability:error_ratio_rate5m > (14.4 * 0.001)
+          sli:api_availability:error_ratio_rate5m > 0.056
           and on (job, instance)
-          count_over_time(probe_success{job="api-vip"}[1h]) >= 180
-        for: 2m
+          count_over_time(sli:api_availability:good_ratio_30s[1h]) >= 60
+        for: 1m
         labels:
           severity: page
         annotations:
-          summary: API availability error budget burning at more than 14.4x (2% of the 30-day budget per hour).
+          summary: 'API availability error budget burning fast: 2% of the 30-day budget in 1 hour.'
           runbook: docs/gameday/2026-11-21-api-availability.md
 
       - alert: ApiAvailabilitySlowBurn
         expr: |
-          sli:api_availability:error_ratio_rate6h > (6 * 0.001)
+          sli:api_availability:error_ratio_rate6h > 0.0233
           and
-          sli:api_availability:error_ratio_rate30m > (6 * 0.001)
+          sli:api_availability:error_ratio_rate30m > 0.0233
           and on (job, instance)
-          count_over_time(probe_success{job="api-vip"}[6h]) >= 1080
+          count_over_time(sli:api_availability:good_ratio_30s[6h]) >= 360
         for: 15m
         labels:
           severity: page
         annotations:
-          summary: API availability error budget burning at more than 6x (5% of the 30-day budget in 6 hours).
+          summary: 'API availability error budget burning: 5% of the 30-day budget in 6 hours.'
           runbook: docs/gameday/2026-11-21-api-availability.md
 
       - alert: ApiAvailabilityBudgetErosion
         expr: |
-          sli:api_availability:error_ratio_rate3d > 0.001
+          sli:api_availability:error_ratio_rate3d > 0.01
           and
-          sli:api_availability:error_ratio_rate6h > 0.001
+          sli:api_availability:error_ratio_rate6h > 0.01
         for: 1h
         labels:
           severity: ticket
         annotations:
           summary: API availability is consuming error budget faster than the SLO allows over 3 days.
           runbook: docs/gameday/2026-11-21-api-availability.md
+
+      # The error budget policy's freeze trigger, made visible. Needs a day of
+      # counted time, so a fresh window is not judged on a few hours.
+      - alert: ApiAvailabilityBudgetExhausted
+        expr: |
+          slo:api_availability:error_budget_remaining_ratio < 0
+          and on (job, instance)
+          sli:api_availability:counted_hours_30d >= 24
+        for: 1h
+        labels:
+          severity: ticket
+        annotations:
+          summary: The 30-day API error budget is spent; the error budget policy's freeze applies.
+          runbook: docs/observability/error-budget-policy.md
 
       - alert: ApiAvailabilityProbeAbsent
         expr: absent(probe_success{job="api-vip"})

@@ -153,7 +153,7 @@ def test_burn_rate_pages_require_sufficient_data():
     """Alert review 2026-11-22: a scrape gap made one failed probe page."""
     alerts = alert_rules()
     for name in ("ApiAvailabilityFastBurn", "ApiAvailabilitySlowBurn"):
-        assert "count_over_time(probe_success" in alerts[name]["expr"], name
+        assert "count_over_time(sli:api_availability:good_ratio_30s" in alerts[name]["expr"], name
 
 
 def load_alert_review():

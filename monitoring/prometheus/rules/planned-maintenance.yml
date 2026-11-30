@@ -1,0 +1,19 @@
+---
+# Planned maintenance windows (docs/observability/error-budget-policy.md).
+# While a window is active the API SLO counts nothing: no probe is good or bad.
+#
+# A window counts only if it is merged to main before it starts, with its
+# change record. At most 4 hours each and 8 hours per 30 days; anything longer
+# is an outage. tests/test_error_budget.py enforces the format and limits.
+# A window that was not declared in time is not added afterwards.
+#
+# Each window is one line of the expression, in UTC epoch seconds, ending in
+# a PromQL comment that names its change record, joined with "or":
+#   (vector(1) and on () (vector(time()) >= START and vector(time()) < END))  # CHG-...
+# With no windows the rule matches nothing (vector(1) == 0).
+groups:
+  - name: planned-maintenance
+    interval: 30s
+    rules:
+      - record: kif:planned_maintenance:active
+        expr: vector(1) == 0
