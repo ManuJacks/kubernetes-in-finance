@@ -24,4 +24,6 @@ kube_state_metrics_collectors:
   - persistentvolumeclaims
   - pods
   - replicasets
+  # Tenant quotas (ADR-010): TenantQuotaNearlyFull.
+  - resourcequotas
   - statefulsets

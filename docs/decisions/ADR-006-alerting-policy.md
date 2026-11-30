@@ -134,6 +134,7 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `KubeDaemonSetPodsUnavailable` | ticket | One node affected; urgent for Cilium (runbook) |
 | `KubeJobFailed` | ticket | Batch work; retry is not time-critical |
 | `KubePersistentVolumeClaimPending` | ticket | No StorageClass yet; expected until one exists |
+| `TenantQuotaNearlyFull` | ticket | A tenant's next deploy may be rejected; not urgent until it is ([ADR-010](ADR-010-golden-path-onboarding.md)) |
 | `NodeMemoryPressureWarning` | ticket | Headroom shrinking |
 | `NodeMemoryPressureCritical` | page | OOM evictions imminent |
 | `NodeCpuHighUtilizationWarning` | ticket | Headroom shrinking |

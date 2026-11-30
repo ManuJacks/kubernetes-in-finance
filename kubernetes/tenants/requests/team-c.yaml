@@ -1,0 +1,13 @@
+# Tenant request (ADR-010). Reviewed in a pull request; then
+# scripts/onboard-tenant.py generates the tenant's files.
+tenant: team-c
+# The team's group: it gets the built-in "edit" role in app-team-c only.
+owner_group: "kif:tenant:team-c"
+# Quota preset (SIZES in scripts/onboard-tenant.py).
+size: small
+# May production-debug be granted read access here? Its allowlist must agree.
+diagnosable: false
+# A Vault role and policy for service account "app", and egress to Vault.
+vault: true
+# A small "web" app that the drills and production-debug can use.
+sample_workload: true

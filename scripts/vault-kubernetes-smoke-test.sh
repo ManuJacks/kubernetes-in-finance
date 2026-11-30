@@ -7,7 +7,11 @@ NAMESPACE="${VAULT_TEST_NAMESPACE:-debug-system}"
 CA_FILE="${VAULT_INTERNAL_CA_FILE:-/usr/local/share/ca-certificates/kif-internal-root-ca.crt}"
 VAULT_ADDR_VALUE="${VAULT_ADDR:-https://vault.kif.io:8200}"
 VAULT_ROLE="${VAULT_KUBERNETES_ROLE:-prod-debug}"
+SERVICE_ACCOUNT="${VAULT_TEST_SERVICE_ACCOUNT:-prod-debug-sa}"
 APP_PATH="${VAULT_APP_PATH:-production-debug/application/smoke-test}"
+# 200 when the secret exists. 404 proves read access to a path with no secret
+# yet: KV answers 403, not 404, where the policy denies.
+APP_EXPECTED_STATUS="${VAULT_APP_EXPECTED_STATUS:-200}"
 DB_PATH="${VAULT_DB_PATH:-production-debug/database/smoke-test}"
 NAME="vault-kubernetes-smoke-$(date +%s)"
 CA_CONFIGMAP="${NAME}-ca"
@@ -39,9 +43,14 @@ metadata:
   name: ${NAME}
   labels:
     app.kubernetes.io/name: vault-kubernetes-smoke
+    # Tenant namespaces allow Vault egress only to labelled clients (ADR-010).
+    kif.io/vault-client: "true"
 spec:
   restartPolicy: Never
-  serviceAccountName: prod-debug-sa
+  serviceAccountName: ${SERVICE_ACCOUNT}
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
   automountServiceAccountToken: true
   containers:
     - name: test
@@ -54,6 +63,8 @@ spec:
           value: "${VAULT_ADDR_VALUE}"
         - name: APP_PATH
           value: "${APP_PATH}"
+        - name: APP_EXPECTED_STATUS
+          value: "${APP_EXPECTED_STATUS}"
         - name: DB_PATH
           value: "${DB_PATH}"
       command: ["/bin/bash", "-c"]
@@ -69,7 +80,7 @@ spec:
           db_status="\$(curl --silent --output /dev/null --write-out '%{http_code}' --cacert /etc/kif-ca/ca.crt --header "X-Vault-Token: \$token" "\${VAULT_ADDR_VALUE}/v1/secret/data/\${DB_PATH}")"
           echo "application_path_http_status=\$app_status"
           echo "database_path_http_status=\$db_status"
-          test "\$app_status" = 200
+          test "\$app_status" = "\$APP_EXPECTED_STATUS"
           test "\$db_status" = 403
       securityContext:
         allowPrivilegeEscalation: false

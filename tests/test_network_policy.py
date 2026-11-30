@@ -61,15 +61,36 @@ def test_no_policy_opens_a_broad_path():
                     assert rule.get("toPorts"), f"{p['metadata']['name']}: entity or CIDR allow without a port"
 
 
+def tenant_request(ns):
+    with open(os.path.join(ROOT, "kubernetes", "tenants", "requests", f"{ns[len('app-'):]}.yaml")) as fh:
+        return yaml.safe_load(fh)
+
+
 def test_every_tenant_reaches_only_its_own_namespace():
     for path in TENANTS:
         ns = [d for d in docs(path) if d["kind"] == "Namespace"][0]["metadata"]["name"]
-        (pol,) = [d for d in docs(path) if d.get("kind") == "CiliumNetworkPolicy"]
-        assert pol["metadata"]["namespace"] == ns
-        spec = pol["spec"]
+        pols = {d["metadata"]["name"]: d for d in docs(path) if d.get("kind") == "CiliumNetworkPolicy"}
+        expected = {"tenant-same-namespace"} | ({"tenant-to-vault"} if tenant_request(ns)["vault"] else set())
+        assert set(pols) == expected, path
+        assert all(p["metadata"]["namespace"] == ns for p in pols.values())
+        spec = pols["tenant-same-namespace"]["spec"]
         assert spec["endpointSelector"] == {}
         assert spec["ingress"] == [{"fromEndpoints": [{}]}]
         assert spec["egress"] == [{"toEndpoints": [{}]}]
+
+
+def test_tenant_vault_egress_is_opt_in_and_one_host():
+    """Only labelled Vault clients in a tenant that asked for Vault reach it."""
+    for path in TENANTS:
+        for p in docs(path):
+            if p.get("kind") != "CiliumNetworkPolicy" or p["metadata"]["name"] != "tenant-to-vault":
+                continue
+            spec = p["spec"]
+            assert spec["endpointSelector"] == {"matchLabels": {"kif.io/vault-client": "true"}}
+            assert "ingress" not in spec
+            (rule,) = spec["egress"]
+            assert rule["toCIDR"] == [f"{vault_ip()}/32"]
+            assert rule["toPorts"] == [{"ports": [{"port": "8200", "protocol": "TCP"}]}]
 
 
 def test_debug_system_allows_one_destination_per_workload():

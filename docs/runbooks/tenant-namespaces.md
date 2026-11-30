@@ -1,26 +1,66 @@
 # Tenant namespaces
 
-Application namespaces are owned by the platform and declared in
-`kubernetes/tenants/`. Each one has:
+Application namespaces are owned by the platform and produced by the golden
+path ([ADR-010](../decisions/ADR-010-golden-path-onboarding.md)): one
+reviewed request per tenant in `kubernetes/tenants/requests/`, from which
+`scripts/onboard-tenant.py` generates everything else. Each tenant gets:
 
 - Pod Security `restricted` enforced (plus `warn` and `audit`).
-- A `ResourceQuota` sized for the 950 MiB workers.
+- A `ResourceQuota` from a size preset, and default container limits.
 - A `kif.io/tenant` label naming the owning team.
-- A small non-root sample workload (`web`), so incident tooling has something
-  real to diagnose.
+- Service account `app` (no token mounted by default).
+- The built-in `edit` role for group `kif:tenant:<tenant>`, in that
+  namespace only. The admission guard `kif-tenant-guard` stops the team
+  writing NetworkPolicy, so it cannot reopen the default deny.
+- Network policy: its own namespace only (ADR-008), plus Vault for pods
+  labelled `kif.io/vault-client: "true"` if the request asks for Vault.
+- Optionally, a small non-root sample workload (`web`).
 
-| Namespace | Tenant |
-|---|---|
-| `app-team-a` | team-a |
-| `app-team-b` | team-b |
+| Namespace | Tenant | Diagnosable | Vault |
+|---|---|---|---|
+| `app-team-a` | team-a | yes | no |
+| `app-team-b` | team-b | yes | no |
+| `app-team-c` | team-c | no | yes |
 
-## Apply
+## Onboard a tenant
 
-```bash
-export KUBECONFIG=~/.kube/kubernetes-in-finance.conf
-kubectl apply -k kubernetes/tenants
-kubectl get pods -l kif.io/tenant -A
-```
+1. Add `kubernetes/tenants/requests/<tenant>.yaml` (copy an existing one;
+   every field is required, and the script rejects anything else).
+2. Generate, test and open a pull request with the request and its output:
+   ```bash
+   python3 scripts/onboard-tenant.py
+   python3 -m pytest tests
+   ```
+   CI runs `scripts/onboard-tenant.py --check`, so the generated files must
+   match the requests. Never edit `app-*.yaml` by hand.
+3. After review, apply (the guard first):
+   ```bash
+   export KUBECONFIG=~/.kube/kubernetes-in-finance.conf
+   kubectl apply -k kubernetes/admission
+   kubectl apply -k kubernetes/tenants
+   ```
+4. If the request has `vault: true`, a Vault administrator runs, with their
+   own login (`vault login -method=userpass username=<admin>`):
+   `scripts/vault-onboard-tenant.sh app-<tenant>`. It writes a policy and a
+   role, not secrets.
+5. If it has `diagnosable: true`, add the namespace to production-debug's
+   `access/<env>.namespaces` (see Diagnostic access).
+6. Prove it:
+   ```bash
+   scripts/drills/tenant-onboarding.sh app-<tenant> app-team-a
+   ```
+   Every line must PASS, ending in **ONBOARDED**.
+
+To remove a tenant, delete its request, regenerate (which removes the
+generated files), and delete the namespace after review.
+
+## Alerts
+
+`TenantQuotaNearlyFull` (ticket): a tenant has used 90% of a quota
+resource for 15 minutes. Its next rollout or scale-up may be rejected.
+Check `kubectl -n <ns> describe resourcequota tenant-quota`. Then either
+the team frees capacity, or the platform changes the request's `size` in
+a reviewed change.
 
 ## Diagnostic access
 

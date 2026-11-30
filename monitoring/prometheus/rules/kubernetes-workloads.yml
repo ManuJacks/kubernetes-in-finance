@@ -125,3 +125,18 @@ groups:
         annotations:
           summary: "PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} has been Pending for 10 minutes."
           runbook: docs/runbooks/kubernetes-workloads.md
+
+      # Tenant namespaces (ADR-010) run under a fixed quota. Near the cap, the
+      # next rollout or scale-up is rejected by the API server, which the
+      # team sees only as a failing deploy.
+      - alert: TenantQuotaNearlyFull
+        expr: |
+          kube_resourcequota{namespace=~"app-.+", type="used"}
+            / ignoring(type)
+          kube_resourcequota{namespace=~"app-.+", type="hard"} >= 0.9
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Tenant {{ $labels.namespace }} is using {{ $value | humanizePercentage }} of its {{ $labels.resource }} quota."
+          runbook: docs/runbooks/tenant-namespaces.md
