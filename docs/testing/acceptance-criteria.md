@@ -123,8 +123,8 @@ validation evidence and known limitations are documented.
       Tenant images only; platform images are not scanned._
 - [x] Image provenance and origin can be established.
       _Evidence: keyless signatures verified at admission and in CI
-      (`scripts/drills/image-verification.sh` VERIFIED). Warn mode: unsigned
-      images are flagged, not yet blocked._
+      (`scripts/drills/image-verification.sh` VERIFIED). Enforced since
+      2026-11-30: unsigned images are refused in tenant namespaces._
 - [ ] Software bills of materials are generated.
 - [x] Production changes require documented review.
       _Evidence: `main` requires a pull request and passing CI, for

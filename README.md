@@ -28,7 +28,7 @@ It is a lab platform, not a production deployment; the limitations are listed
 
 **Where things stand:** the [platform assurance](docs/assurance/PLATFORM_ASSURANCE.md)
 table gives every capability a state (Designed, Implemented, Tested or
-Proven) and links its evidence. As of 2026-11-30: 21 proven, 7 tested,
+Proven) and links its evidence. As of 2026-11-30: 22 proven, 6 tested,
 1 implemented, 2 designed, 3 not started, and one documented boundary.
 
 ### Evidence
@@ -63,7 +63,7 @@ Proven) and links its evidence. As of 2026-11-30: 21 proven, 7 tested,
   network policy, tenants and image verification from `main`, and puts
   back hand edits ([ADR-011](docs/decisions/ADR-011-gitops-flux.md)).
 - **sigstore policy-controller:** tenant namespaces may run only images
-  with a trusted signature, pinned by digest; warn mode for now
+  with a trusted signature, pinned by digest; enforced
   ([ADR-012](docs/decisions/ADR-012-image-verification.md)).
 
 ### Topology
@@ -113,7 +113,7 @@ See the [Platform Architecture Overview](docs/architecture/overview.md).
 | Vault auto-unseal | ADR-009: reserved; deferred ([CHG-2026-11-29](docs/changes/CHG-2026-11-29-vault-auto-unseal.md)) |
 | Tenant onboarding | [ADR-010: Golden-path onboarding](docs/decisions/ADR-010-golden-path-onboarding.md) (accepted) |
 | GitOps | [ADR-011: Flux applies the platform from `main`](docs/decisions/ADR-011-gitops-flux.md) (accepted) |
-| Image supply chain | [ADR-012: Signed images only, by digest](docs/decisions/ADR-012-image-verification.md) (accepted; warn mode) |
+| Image supply chain | [ADR-012: Signed images only, by digest](docs/decisions/ADR-012-image-verification.md) (accepted; enforced) |
 
 ## Engineering Standards and Governance
 
@@ -214,10 +214,9 @@ regulatory compliance.
   Prometheus or the host is down. An external dead man's switch is planned
   in the same change, also deferred. Alerts go to ntfy, a best-effort push service, not a
   paging system with escalation.
-- **Image verification warns, it does not block yet.** Unsigned images in
-  tenant namespaces are admitted with a warning until enforcement is
-  switched on; platform namespaces are not verified
-  ([ADR-012](docs/decisions/ADR-012-image-verification.md)).
+- **Image verification covers tenant namespaces only.** Platform
+  namespaces (kube-system, flux-system, cosign-system, debug-system) are not
+  verified at admission ([ADR-012](docs/decisions/ADR-012-image-verification.md)).
 - **The API error budget is spent** (2026-11-30, by the undeclared DR), so
   the [error budget policy](docs/observability/error-budget-policy.md)'s
   freeze applies: no drills and no changes on the API path until it recovers.

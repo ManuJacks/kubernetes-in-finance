@@ -85,7 +85,7 @@ the existing deployment first.
 - [x] Enforce workload security standards (Pod Security `restricted` in tenant namespaces).
 - [x] Scan container images (CI gate for every tenant image; dependencies not yet).
 - [ ] Generate and retain software bills of materials.
-- [ ] Establish image provenance and deployment verification (signatures verified at admission in **warn** mode; ticks when enforced).
+- [x] Establish image provenance and deployment verification (signatures enforced at admission in tenant namespaces; platform namespaces not yet).
 
 ### 6. Financial-services control practices
 
