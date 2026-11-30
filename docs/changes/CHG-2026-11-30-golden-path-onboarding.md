@@ -12,8 +12,8 @@ Written with the production-debug Change template
 | Implemented by | `kubectl apply -k kubernetes/admission`; `kubectl apply -k kubernetes/tenants`; Ansible (kube-state-metrics and the monitoring rules); `scripts/vault-onboard-tenant.sh` (run by the Vault administrator) |
 | Risk | **Low to moderate.** The `web` pods in `app-team-a` and `app-team-b` restart once (new service account). A wrong admission expression could reject more than intended. It is scoped to NetworkPolicy writes by `kif:tenant:*` groups and dry-run tested first. The new tenant uses about 16 MiB on one worker |
 | Change window | Operator present; about 30 minutes; the Vault step needs the administrator's own Vault login |
-| Pull request | Not yet |
-| Status | **Draft: awaiting approval.** Nothing applied |
+| Pull request | [#23](https://github.com/ManuJacks/kubernetes-in-finance/pull/23) |
+| Status | **Implemented 2026-11-30 00:19:31Z.** Approved by the platform owner; V1–V6 passed |
 
 ## Justification
 
@@ -46,13 +46,14 @@ guarantee, and it needs a live check that proves the result.
    ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventory/hosts.yml playbooks/13-monitoring.yml
    ```
    Confirm that `kube_resourcequota{namespace="app-team-c"}` has series.
-4. Vault (administrator, own token): `scripts/vault-onboard-tenant.sh app-team-c`.
+4. Vault (administrator, own login, e.g. `vault login -method=userpass username=<admin>`):
+   `scripts/vault-onboard-tenant.sh app-team-c`.
 
 ## Verification and evidence
 
 | # | Check | Pass when |
 |---|---|---|
-| V1 | `scripts/drills/tenant-onboarding.sh app-team-c app-team-a` | **ONBOARDED**: every check PASS, including the Vault login (200 own, 403 other) |
+| V1 | `scripts/drills/tenant-onboarding.sh app-team-c app-team-a` | **ONBOARDED**: every check PASS, including the Vault login (own path 404 = allowed and empty, other tenant 403) |
 | V2 | `scripts/drills/tenant-onboarding.sh app-team-a app-team-b` and `app-team-b app-team-a` | ONBOARDED (Vault check skipped: no Vault requested) |
 | V3 | `scripts/drills/compromised-workload.sh` | Still CONTAINED |
 | V4 | All three `web` pods | Ready after the one restart |
@@ -89,7 +90,7 @@ and cannot be fixed within 15 minutes.
 
 | Question | Answer |
 |---|---|
-| Implemented as planned? | |
-| Success check met? | |
-| Unplanned impact? | |
-| Lesson | |
+| Implemented as planned? | Yes, except that the Vault step writes no marker secret (see Unplanned impact). Applied from the reviewed branch of #23, before merge |
+| Success check met? | Yes. All three tenants are **ONBOARDED**; `app-team-c` logs in to Vault and can read only its own path ([evidence](../security/evidence/2026-11-30-golden-path-onboarding.md)) |
+| Unplanned impact? | The marker-secret write was refused: `kif-admin` cannot write `secret/tenants/*`. Fixed by dropping the marker rather than widening the admin policy; the smoke test expects 404 (allowed, empty) instead of 200. Vault warned that the role has no `audience`; neither does the existing `prod-debug` role (follow-up) |
+| Lesson | A check should prove access with the smallest privilege available: KV's 404-versus-403 shows the policy without anyone writing data. Building the live check first also found the `edit` + NetworkPolicy hole before any team had `edit` |

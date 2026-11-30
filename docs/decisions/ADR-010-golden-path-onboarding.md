@@ -1,7 +1,8 @@
 # ADR-010: Golden-path tenant onboarding
 
-- **Status:** Proposed. Built and tested in CI; applying it is
-  [CHG-2026-11-30-golden-path-onboarding](../changes/CHG-2026-11-30-golden-path-onboarding.md)
+- **Status:** Accepted 2026-11-30. Applied by
+  [CHG-2026-11-30-golden-path-onboarding](../changes/CHG-2026-11-30-golden-path-onboarding.md);
+  all three tenants ONBOARDED
 - **Scope:** application tenants (`app-*` namespaces)
 - **Date:** 2026-11-30
 - ADR-009 is reserved for Vault auto-unseal (deferred).
@@ -80,7 +81,9 @@ Vault is configured by a person with their own token, as before (ADR-007).
   `secret/tenants/app-<tenant>/*`
 - role `tenant-app-<tenant>`, bound to service account `app-<tenant>/app`
   only, with 15-minute tokens
-- a non-sensitive marker secret for the smoke test
+
+It writes no secrets: onboarding gives access, not data, so the
+administrator needs no write access to tenant secrets.
 
 Vault traffic needs two things: the network allow (by pod label) and the
 role (by service account). A pod that has only the label cannot log in,
@@ -102,8 +105,9 @@ Workload alerts already cover every namespace. Onboarding adds one rule,
   denied elsewhere and for RBAC, quotas, policy and the namespace
 - an allow-all NetworkPolicy from the team is rejected
 - the compromised-workload drill reports CONTAINED in this tenant
-- for Vault tenants: `app` logs in and reads its own path (200), but not
-  another tenant's (403)
+- for Vault tenants: `app` logs in and may read its own path, but not
+  another tenant's. KV answers 404 for a path the token may read that has
+  no secret yet, and 403 where the policy denies, so 404 / 403 is the proof
 
 ## Alternatives considered
 

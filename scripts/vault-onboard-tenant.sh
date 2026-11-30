@@ -12,8 +12,9 @@
 #   policy  tenant-<namespace>                   from the generated .hcl
 #   role    auth/kubernetes/role/tenant-<namespace>
 #           bound to service account <namespace>/app only, 15 min tokens
-#   secret  secret/tenants/<namespace>/smoke-test  a non-sensitive marker the
-#           tenant smoke test reads (only if it does not exist yet)
+#
+# It writes no secrets: onboarding gives access, not data. The administrator
+# needs to write policies and auth roles, but not tenant secrets.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -33,10 +34,3 @@ vault write "auth/kubernetes/role/tenant-$NS" \
     ttl=15m \
     max_ttl=1h >/dev/null
 echo "role auth/kubernetes/role/tenant-$NS: bound to $NS/app, policy tenant-$NS"
-
-if vault kv get -mount=secret "tenants/$NS/smoke-test" >/dev/null 2>&1; then
-    echo "secret/tenants/$NS/smoke-test already exists; left unchanged"
-else
-    vault kv put -mount=secret "tenants/$NS/smoke-test" marker="onboarded" >/dev/null
-    echo "wrote secret/tenants/$NS/smoke-test (non-sensitive marker)"
-fi

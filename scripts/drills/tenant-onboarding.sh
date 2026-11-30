@@ -10,8 +10,9 @@
 #   3. RBAC: the owning team's group can manage workloads here, and cannot
 #      touch other tenants, RBAC, quotas, network policy or the namespace.
 #   4. Network: the compromised-workload drill reports CONTAINED here.
-#   5. Vault, if the tenant asked for it: service account "app" logs in, reads
-#      its own path (200) and not another tenant's (403).
+#   5. Vault, if the tenant asked for it: service account "app" logs in, may
+#      read its own path (404: allowed, no secret yet) and not another
+#      tenant's (403).
 #
 # Creates only short-lived pods (the drill's attacker, the Vault smoke pod),
 # removed on exit. Exit 0 when every check passes.
@@ -101,13 +102,14 @@ check "Compromised-workload drill" CONTAINED "$observed"
 if kubectl -n "$NS" get cnp tenant-to-vault >/dev/null 2>&1; then
     if VAULT_TEST_NAMESPACE="$NS" VAULT_TEST_SERVICE_ACCOUNT=app \
        VAULT_KUBERNETES_ROLE="tenant-$NS" \
-       VAULT_APP_PATH="tenants/$NS/smoke-test" VAULT_DB_PATH="tenants/$OTHER/smoke-test" \
+       VAULT_APP_PATH="tenants/$NS/smoke-test" VAULT_APP_EXPECTED_STATUS=404 \
+       VAULT_DB_PATH="tenants/$OTHER/smoke-test" \
        "$ROOT/scripts/vault-kubernetes-smoke-test.sh" >/dev/null 2>&1; then
-        observed="login; own 200, other 403"
+        observed="login; own 404, other 403"
     else
         observed="failed (run scripts/vault-kubernetes-smoke-test.sh with the same variables to see why)"
     fi
-    check "Vault as $NS/app" "login; own 200, other 403" "$observed"
+    check "Vault as $NS/app" "login; own 404, other 403" "$observed"
 else
     echo "| SKIP | Vault | tenant did not ask for Vault | - |"
 fi

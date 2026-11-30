@@ -38,10 +38,10 @@ Rules:
 
 | State | Count |
 |---|---|
-| Proven | 16 |
-| Tested | 6 |
+| Proven | 18 |
+| Tested | 5 |
 | Implemented | 2 |
-| Designed | 3 |
+| Designed | 2 |
 | Not started | 6 |
 | Boundary | 1 |
 | **Total** | **34** |
@@ -73,7 +73,7 @@ Rules:
 | Capability | State | Evidence | Gap |
 |---|---|---|---|
 | Diagnostic access: allowlisted, expiring grants, enforced at admission, reaped in-cluster | **Proven** | production-debug [admission policy guide](https://github.com/ManuJacks/production-debug/blob/main/docs/security/admission-policy-guide.md): 27 live cases on this cluster; the reaper removed a real 5-minute grant; both passed again after the DR | — |
-| Tenant namespaces: Pod Security `restricted` and quotas | **Tested** | `tests/test_tenant_namespaces.py`; [runbook](../runbooks/tenant-namespaces.md) | No recorded live rejection of a non-compliant pod |
+| Tenant namespaces: Pod Security `restricted` and quotas | **Proven** | Live rejections recorded on 2026-11-30: a privileged pod refused by Pod Security `restricted`, and a team's allow-all NetworkPolicy refused by `kif-tenant-guard`, in every tenant ([evidence](../security/evidence/2026-11-30-golden-path-onboarding.md)); `tests/test_tenant_namespaces.py` | `TenantQuotaNearlyFull` has not fired on a real tenant |
 | Vault for secrets, with Kubernetes auth and short-lived tokens | **Proven** | [Vault validation results](../security/VAULT_VALIDATION_RESULTS.md): 13/13 with evidence, including a login 43 h after configuration; passed again after the DR | — |
 | Vault backup and restore | **Proven** | [Restore drill](../runbooks/vault-restore-drill.md#results); restored from the USB snapshot in the DR | One backup copy only (see Recovery) |
 | Vault survives a restart without a human (auto-unseal) | **Designed** | [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md): planned, **deferred** 2026-11-30 (needs a cloud KMS account, not wanted for now) | Any restart seals Vault until 3 of 5 shares are entered; `VaultSealed` notifies |
@@ -107,7 +107,7 @@ Rules:
 |---|---|---|---|
 | CI validation on every change | **Proven** | [GitHub Actions](../../.github/workflows/ci.yml): lint, playbook syntax, Terraform, ShellCheck, pytest, Prometheus rule tests, secret scan, on every push and pull request | — |
 | Recorded changes with review | **Proven** | [docs/changes](../changes/): risk, backout and test plan, with a post-implementation review (e.g. [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md)) | Approval is a person in the session, not a tool gate |
-| Golden-path tenant onboarding: one request generates namespace, quota, RBAC, network policy, Vault role and alerts | **Designed** | [ADR-010](../decisions/ADR-010-golden-path-onboarding.md); generator and checks in CI (`tests/test_onboarding.py`); [CHG-2026-11-30](../changes/CHG-2026-11-30-golden-path-onboarding.md) awaiting approval | Not yet applied; team credentials (client certificates per group) are not issued |
+| Golden-path tenant onboarding: one request generates namespace, quota, RBAC, network policy, Vault role and alerts | **Proven** | [ADR-010](../decisions/ADR-010-golden-path-onboarding.md), applied by [CHG-2026-11-30](../changes/CHG-2026-11-30-golden-path-onboarding.md). New tenant `app-team-c` **ONBOARDED** by `scripts/drills/tenant-onboarding.sh`: Pod Security, quota, team RBAC, network containment and Vault (own path allowed, other tenant 403) ([evidence](../security/evidence/2026-11-30-golden-path-onboarding.md)); the generator is checked in CI | Team access proven by impersonation only: no team client certificates are issued yet. Applied by hand until Flux |
 | GitOps reconciliation and drift detection | **Not started** | — | Changes are applied by hand from reviewed code |
 | Separation of duties enforced by tooling | **Not started** | — | One maintainer; no protected-environment approvals |
 
@@ -121,17 +121,15 @@ Rules:
 
 These come from the gaps above and fit the host's memory headroom:
 
-1. A golden-path onboarding workflow: one request creates the namespace,
-   quota, service account, RBAC, network policies, Vault role and
-   monitoring.
-2. Flux (source and kustomize controllers only) to apply onboarding and
+1. Flux (source and kustomize controllers only) to apply onboarding and
    platform changes from Git, with drift detection.
-3. Default-deny network policy for `kube-system` (phase 2 of
+2. Default-deny network policy for `kube-system` (phase 2 of
    [ADR-008](../decisions/ADR-008-network-policy.md)), once Flux makes
    backing out a revert.
 
 Done: Cilium default deny for every namespace but `kube-system`
-([CHG-2026-11-29](../changes/CHG-2026-11-29-network-default-deny.md)).
+([CHG-2026-11-29](../changes/CHG-2026-11-29-network-default-deny.md));
+golden-path onboarding ([CHG-2026-11-30](../changes/CHG-2026-11-30-golden-path-onboarding.md)).
 
 Deferred: Vault auto-unseal and the external dead man's switch
 ([CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md)), until a

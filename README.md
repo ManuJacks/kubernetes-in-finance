@@ -27,8 +27,8 @@ It is a lab platform, not a production deployment; the limitations are listed
 
 **Where things stand:** the [platform assurance](docs/assurance/PLATFORM_ASSURANCE.md)
 table gives every capability a state (Designed, Implemented, Tested or
-Proven) and links its evidence. As of 2026-11-29: 16 proven, 6 tested,
-2 implemented, 3 designed, 6 not started, and one documented boundary.
+Proven) and links its evidence. As of 2026-11-29: 18 proven, 5 tested,
+2 implemented, 2 designed, 6 not started, and one documented boundary.
 
 ### Evidence
 
@@ -105,7 +105,7 @@ See the [Platform Architecture Overview](docs/architecture/overview.md).
 | Alerting | [ADR-006: Alerting policy](docs/decisions/ADR-006-alerting-policy.md) |
 | Secrets management | [ADR-007: External Vault](docs/decisions/ADR-007-external-vault-secrets-management.md) |
 | Network policy | [ADR-008: Default deny with Cilium](docs/decisions/ADR-008-network-policy.md) (accepted) |
-| Tenant onboarding | [ADR-010: Golden-path onboarding](docs/decisions/ADR-010-golden-path-onboarding.md) (proposed) |
+| Tenant onboarding | [ADR-010: Golden-path onboarding](docs/decisions/ADR-010-golden-path-onboarding.md) (accepted) |
 
 ## Engineering Standards and Governance
 

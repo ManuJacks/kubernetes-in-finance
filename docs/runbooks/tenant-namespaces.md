@@ -40,7 +40,9 @@ reviewed request per tenant in `kubernetes/tenants/requests/`, from which
    kubectl apply -k kubernetes/tenants
    ```
 4. If the request has `vault: true`, a Vault administrator runs, with their
-   own login: `scripts/vault-onboard-tenant.sh app-<tenant>`.
+   own login (`vault login -method=userpass username=<admin>`):
+   `scripts/vault-onboard-tenant.sh app-<tenant>`. It writes a policy and a
+   role, not secrets.
 5. If it has `diagnosable: true`, add the namespace to production-debug's
    `access/<env>.namespaces` (see Diagnostic access).
 6. Prove it:
