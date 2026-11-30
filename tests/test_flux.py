@@ -31,6 +31,7 @@ def test_every_platform_directory_is_reconciled_and_exists():
         "kif-admission": "./kubernetes/admission",
         "kif-network-policy": "./kubernetes/network-policy",
         "kif-tenants": "./kubernetes/tenants",
+        "kif-supply-chain": "./kubernetes/supply-chain",
         "kif-flux": "./kubernetes/flux",
     }
     for path in paths.values():
@@ -39,7 +40,7 @@ def test_every_platform_directory_is_reconciled_and_exists():
 
 def test_tenants_wait_for_the_guard_and_the_baseline():
     tenants = by_kind(load("sync.yaml"), "Kustomization")["kif-tenants"]["spec"]
-    assert {d["name"] for d in tenants["dependsOn"]} == {"kif-admission", "kif-network-policy"}
+    assert {d["name"] for d in tenants["dependsOn"]} == {"kif-admission", "kif-network-policy", "kif-supply-chain"}
 
 
 def test_prune_everywhere_except_flux_itself():

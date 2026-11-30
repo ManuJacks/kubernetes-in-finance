@@ -41,14 +41,30 @@ echo
 printf '| Result | Check | Expected | Observed |\n|---|---|---|---|\n'
 
 # 1. Pod Security restricted, enforced by the API server.
-if kubectl -n "$NS" run psa-probe --image=busybox:1.36 --restart=Never --dry-run=server \
-     --overrides='{"spec":{"containers":[{"name":"psa-probe","image":"busybox:1.36","securityContext":{"privileged":true}}]}}' \
-     >/dev/null 2>&1; then
+# The image is signed and pinned, so only Pod Security can be the reason.
+PROBE_IMAGE="cgr.dev/chainguard/busybox@sha256:d913e1aa85f68b3cefe65e44e4f3319ef078aed887f4301f49bf3c3ee999ecad"
+if out="$(kubectl -n "$NS" run psa-probe --image="$PROBE_IMAGE" --restart=Never --dry-run=server \
+     --overrides='{"spec":{"containers":[{"name":"psa-probe","image":"'"$PROBE_IMAGE"'","securityContext":{"privileged":true}}]}}' 2>&1)"; then
     observed=admitted
+elif grep -q 'violates PodSecurity' <<<"$out"; then
+    observed="rejected by Pod Security"
+else
+    observed="rejected (other: ${out:0:80})"
+fi
+check "Privileged pod" "rejected by Pod Security" "$observed"
+
+# 1b. Image verification (ADR-012): opted in, and an unsigned image is
+# flagged (warn mode) or refused (enforce mode), following the live policy.
+check "Image verification label" "true" "$(kubectl get namespace "$NS" -o jsonpath='{.metadata.labels.policy\.sigstore\.dev/include}')"
+mode="$(kubectl get clusterimagepolicy chainguard-images -o jsonpath='{.spec.mode}' 2>/dev/null || echo missing)"
+if err="$(kubectl -n "$NS" run sig-probe --image=docker.io/nginxinc/nginx-unprivileged:1.27-alpine --restart=Never --dry-run=server \
+     --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":65532,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"sig-probe","image":"docker.io/nginxinc/nginx-unprivileged:1.27-alpine","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}' 2>&1 >/dev/null)"; then
+    grep -qi warning <<<"$err" && observed="admitted with warning" || observed=admitted
 else
     observed=rejected
 fi
-check "Privileged pod" rejected "$observed"
+if [ "$mode" = warn ]; then expected="admitted with warning"; else expected=rejected; fi
+check "Unsigned image (policy mode: $mode)" "$expected" "$observed"
 
 # 2. Quota and default limits.
 check "ResourceQuota tenant-quota" present "$(kubectl -n "$NS" get resourcequota tenant-quota -o name >/dev/null 2>&1 && echo present || echo missing)"

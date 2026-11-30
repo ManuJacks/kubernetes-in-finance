@@ -39,10 +39,10 @@ Rules:
 | State | Count |
 |---|---|
 | Proven | 20 |
-| Tested | 6 |
+| Tested | 7 |
 | Implemented | 2 |
 | Designed | 2 |
-| Not started | 4 |
+| Not started | 3 |
 | Boundary | 1 |
 | **Total** | **35** |
 
@@ -79,7 +79,7 @@ Rules:
 | Vault survives a restart without a human (auto-unseal) | **Designed** | [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md): planned, **deferred** 2026-11-30 (needs a cloud KMS account, not wanted for now) | Any restart seals Vault until 3 of 5 shares are entered; `VaultSealed` notifies |
 | Kubernetes API audit logging | **Proven** | [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md) and [evidence](../security/evidence/2026-11-27-apiserver-audit.md): grant, revoke, allowed and denied reads attributed; re-applied in the DR | Logs stay on each control plane; no central collection |
 | Secrets kept out of Git | **Proven** | The [CI secret scan](../../.github/workflows/ci.yml) (gitleaks) runs on every push. On 2026-11-28 it flagged a key fingerprint, which was reviewed and allowed with a scoped [`.gitleaksignore`](../../.gitleaksignore) entry | — |
-| Software supply chain (image scanning, SBOM, signatures) | **Not started** | — | — |
+| Software supply chain (image scanning, SBOM, signatures) | **Tested** | [ADR-012](../decisions/ADR-012-image-verification.md), [CHG-2026-11-30-image-verification](../changes/CHG-2026-11-30-image-verification.md): tenant images pinned by digest; CI verifies signatures and scans (negative test: tag, unsigned and vulnerable images all fail); `scripts/drills/image-verification.sh` VERIFIED (signed admitted, unsigned flagged, wrong signer rejected) | **Warn mode**: unsigned images are flagged, not blocked, until enforcement (error budget freeze). Platform namespaces not verified. No SBOM check at admission. production-debug v0.2.0 is vulnerable (SC-1) |
 
 ### Observability
 

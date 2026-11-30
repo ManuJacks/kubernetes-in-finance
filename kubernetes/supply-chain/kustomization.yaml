@@ -1,0 +1,41 @@
+---
+# Image signature verification for tenant namespaces (ADR-012).
+# sigstore policy-controller checks every pod image in a namespace labelled
+# policy.sigstore.dev/include=true against the ClusterImagePolicies here.
+#
+# policy-controller.yaml is rendered by scripts/render-policy-controller.sh;
+# everything local is a patch below.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - policy-controller.yaml
+  - network-policy.yaml
+  - cluster-image-policies.yaml
+patches:
+  # Pod Security "restricted" for cosign-system: the chart sets the container
+  # fields but not runAsNonRoot or a seccomp profile.
+  - target: {kind: Deployment, name: policy-controller-webhook}
+    patch: |
+      - op: add
+        path: /spec/template/spec/securityContext
+        value:
+          runAsNonRoot: true
+          runAsUser: 1000
+          seccompProfile:
+            type: RuntimeDefault
+  # The controller writes its own certificate, CA bundle and compiled policy
+  # config into these objects. Flux creates them once and never updates them,
+  # or the two would overwrite each other on every reconcile.
+  - target: {kind: "(Secret|MutatingWebhookConfiguration|ValidatingWebhookConfiguration)"}
+    patch: |
+      - op: add
+        path: /metadata/annotations
+        value:
+          kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+  - target: {kind: ConfigMap, name: "config-image-policies|config-sigstore-keys"}
+    patch: |
+      - op: add
+        path: /metadata/annotations
+        value:
+          kustomize.toolkit.fluxcd.io/ssa: IfNotPresent

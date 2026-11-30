@@ -13,6 +13,9 @@ APP_PATH="${VAULT_APP_PATH:-production-debug/application/smoke-test}"
 # yet: KV answers 403, not 404, where the policy denies.
 APP_EXPECTED_STATUS="${VAULT_APP_EXPECTED_STATUS:-200}"
 DB_PATH="${VAULT_DB_PATH:-production-debug/database/smoke-test}"
+# Chainguard curl (shell variant): signed and pinned, no jq (ADR-012).
+TEST_IMAGE="${VAULT_TEST_IMAGE:-cgr.dev/chainguard/curl@sha256:7f5553fea6f568b1a08d2431ddb52daeaba0b457a40a8a27dda098fde8b81646}"
+[[ "$VAULT_ROLE" =~ ^[a-z0-9-]+$ ]] || { echo "invalid Vault role name: $VAULT_ROLE" >&2; exit 2; }
 NAME="vault-kubernetes-smoke-$(date +%s)"
 CA_CONFIGMAP="${NAME}-ca"
 
@@ -54,7 +57,8 @@ spec:
   automountServiceAccountToken: true
   containers:
     - name: test
-      image: ghcr.io/manujacks/production-debug:0.2.0
+      # Signed and pinned (ADR-012), so it also runs in tenant namespaces.
+      image: ${TEST_IMAGE}
       imagePullPolicy: IfNotPresent
       env:
         - name: VAULT_ROLE
@@ -72,10 +76,14 @@ spec:
         - |
           set -euo pipefail
           jwt="\$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)"
-          response="\$(curl --fail-with-body --silent --show-error --cacert /etc/kif-ca/ca.crt --request POST --data "\$(jq -n --arg jwt "\$jwt" --arg role "\$VAULT_ROLE" '{role:\$role,jwt:\$jwt}')" "\${VAULT_ADDR_VALUE}/v1/auth/kubernetes/login")"
-          echo "\$response" | jq -e '.auth.client_token and .auth.lease_duration' >/dev/null
-          echo "\$response" | jq '{authenticated: (.auth.client_token != null), lease_duration: .auth.lease_duration, policies: .auth.policies}'
-          token="\$(echo "\$response" | jq -r '.auth.client_token')"
+          # No jq in the image. The JWT is base64url and the role is checked
+          # by the script, so neither needs JSON escaping.
+          response="\$(curl --fail-with-body --silent --show-error --cacert /etc/kif-ca/ca.crt --request POST --data "{\\"role\\":\\"\$VAULT_ROLE\\",\\"jwt\\":\\"\$jwt\\"}" "\${VAULT_ADDR_VALUE}/v1/auth/kubernetes/login")"
+          token="\$(printf '%s' "\$response" | sed -n 's/.*"client_token":"\\([^"]*\\)".*/\\1/p')"
+          lease="\$(printf '%s' "\$response" | sed -n 's/.*"lease_duration":\\([0-9]*\\).*/\\1/p')"
+          policies="\$(printf '%s' "\$response" | sed -n 's/.*"token_policies":\\(\\[[^]]*\\]\\).*/\\1/p')"
+          test -n "\$token" && test -n "\$lease"
+          echo "authenticated=true lease_duration=\$lease policies=\$policies"
           app_status="\$(curl --silent --output /dev/null --write-out '%{http_code}' --cacert /etc/kif-ca/ca.crt --header "X-Vault-Token: \$token" "\${VAULT_ADDR_VALUE}/v1/secret/data/\${APP_PATH}")"
           db_status="\$(curl --silent --output /dev/null --write-out '%{http_code}' --cacert /etc/kif-ca/ca.crt --header "X-Vault-Token: \$token" "\${VAULT_ADDR_VALUE}/v1/secret/data/\${DB_PATH}")"
           echo "application_path_http_status=\$app_status"
