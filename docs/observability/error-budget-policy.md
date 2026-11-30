@@ -124,7 +124,7 @@ in the form that file describes. Rules:
 Decisions:
 
 1. **Branch protection on `main`**
-   (`CHG-2026-11-30-branch-protection`):
+   ([CHG-2026-11-30-branch-protection](../changes/CHG-2026-11-30-branch-protection.md)):
    allowed, exception 3. It changes GitHub only, and nothing on the cluster
    or the host.
 2. **Flux, source and kustomize controllers**
