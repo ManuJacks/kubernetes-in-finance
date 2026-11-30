@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Ready except T4** (fresh Vault backup after the 24-hour check). Tabletop 2026-11-27 and automation 2026-11-28 found 17 gaps (section 8) |
+| Status | **Executed 2026-11-29: RECOVERED** in about an hour (API 50 min, Vault 60 min; [section 9](#9-results-2026-11-29)). [Section 8](#8-tabletop-findings-2026-11-27) lists 24 findings: 18 from the tabletop (2026-11-27) and automation (2026-11-28), and 6 found during the live run (T19–T24). Now 17 closed, 1 answered (T9), 5 noted and accepted, **1 open: T12**, a second off-site copy of the USB backup |
 | Owner | Operator (robert); executed with Claude |
 | Related | [etcd backup and restore](../runbooks/etcd-backup-restore.md), [Vault restore drill](../runbooks/vault-restore-drill.md), [ADR-007](../decisions/ADR-007-external-vault-secrets-management.md), [API audit runbook](../runbooks/apiserver-audit.md) |
 
