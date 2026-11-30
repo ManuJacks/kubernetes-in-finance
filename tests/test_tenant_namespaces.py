@@ -14,9 +14,19 @@ def docs(path):
         return [d for d in yaml.safe_load_all(fh) if d]
 
 
-def test_tenants_exist():
+REQUESTS = sorted(glob.glob(os.path.join(ROOT, "kubernetes", "tenants", "requests", "*.yaml")))
+
+
+def request_for(path):
+    name = os.path.basename(path)[len("app-"):]
+    with open(os.path.join(ROOT, "kubernetes", "tenants", "requests", name)) as fh:
+        return yaml.safe_load(fh)
+
+
+def test_every_tenant_file_comes_from_a_request():
     names = [os.path.basename(p) for p in TENANT_FILES]
-    assert names == ["app-team-a.yaml", "app-team-b.yaml"]
+    assert names == [f"app-{os.path.basename(r)}" for r in REQUESTS]
+    assert "app-team-a.yaml" in names and "app-team-b.yaml" in names
 
 
 def test_kustomization_lists_every_tenant():
@@ -53,10 +63,14 @@ def test_workloads_are_restricted_compliant():
 def test_diagnostic_approval_label_is_explicit():
     """production-debug's admission policy admits its bindings only where the
     platform set production-debug/diagnosable=true; the value must be the
-    string "true", not a YAML boolean."""
+    string "true", not a YAML boolean. A tenant is diagnosable only if its
+    request says so."""
     for path in TENANT_FILES:
-        ns = next(d for d in docs(path) if d["kind"] == "Namespace")
-        assert ns["metadata"]["labels"]["production-debug/diagnosable"] == "true", path
+        labels = next(d for d in docs(path) if d["kind"] == "Namespace")["metadata"]["labels"]
+        if request_for(path)["diagnosable"]:
+            assert labels["production-debug/diagnosable"] == "true", path
+        else:
+            assert "production-debug/diagnosable" not in labels, path
 
 
 def test_only_the_namespace_carries_the_approval_label():

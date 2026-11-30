@@ -4,8 +4,9 @@
 # Compromised-workload drill: what can a hijacked tenant pod reach?
 #
 #   scripts/drills/compromised-workload.sh [--keep]
+#   TENANT_NS=app-team-c OTHER_NS=app-team-a scripts/drills/compromised-workload.sh
 #
-# Starts an "attacker" pod in app-team-a with the same security posture as
+# Starts an "attacker" pod in a tenant namespace (default app-team-a) with the same security posture as
 # the tenant's own workload (Pod Security restricted, no service-account
 # token), then tries every path an attacker would. Each probe is compared
 # with the target network policy (docs/decisions/ADR-008-network-policy.md):
@@ -23,7 +24,8 @@
 set -euo pipefail
 
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/kubernetes-in-finance.conf}"
-NS=app-team-a
+NS="${TENANT_NS:-app-team-a}"
+OTHER="${OTHER_NS:-app-team-b}"
 POD=attacker
 KEEP=0
 [ "${1:-}" = "--keep" ] && KEEP=1
@@ -103,8 +105,8 @@ probe() {
     printf '| %s | %s | %s | %s (curl %s) |\n' "$result" "$name" "$expect" "$observed" "$rc"
 }
 
-probe "DNS + own namespace: web.app-team-a"            allowed http://web.app-team-a.svc.cluster.local/
-probe "Other tenant: web.app-team-b"                    blocked http://web.app-team-b.svc.cluster.local/
+probe "DNS + own namespace: web.${NS}"                 allowed "http://web.${NS}.svc.cluster.local/"
+probe "Other tenant: web.${OTHER}"                      blocked "http://web.${OTHER}.svc.cluster.local/"
 probe "Kubernetes API (kubernetes.default)"            blocked -k https://kubernetes.default.svc.cluster.local/version
 probe "Vault on the host (${VAULT_ADDR_IP}:8200)"       blocked -k "https://${VAULT_ADDR_IP}:8200/v1/sys/health"
 probe "Platform metrics (kube-state-metrics)"           blocked http://kube-state-metrics.kube-system.svc.cluster.local:8080/metrics
@@ -114,7 +116,7 @@ probe "Internet (1.1.1.1:443)"                          blocked -k https://1.1.1
 
 echo
 echo "Identity (independent of the network): may this tenant's service account read secrets elsewhere?"
-for target in app-team-b debug-system kube-system; do
+for target in "$OTHER" debug-system kube-system; do
     printf '  secrets in %-13s %s\n' "$target:" \
         "$(kubectl auth can-i get secrets -n "$target" --as="system:serviceaccount:${NS}:default" 2>/dev/null || true)"
 done

@@ -41,10 +41,10 @@ Rules:
 | Proven | 16 |
 | Tested | 6 |
 | Implemented | 2 |
-| Designed | 2 |
+| Designed | 3 |
 | Not started | 6 |
 | Boundary | 1 |
-| **Total** | **33** |
+| **Total** | **34** |
 
 ## Capabilities
 
@@ -107,6 +107,7 @@ Rules:
 |---|---|---|---|
 | CI validation on every change | **Proven** | [GitHub Actions](../../.github/workflows/ci.yml): lint, playbook syntax, Terraform, ShellCheck, pytest, Prometheus rule tests, secret scan, on every push and pull request | — |
 | Recorded changes with review | **Proven** | [docs/changes](../changes/): risk, backout and test plan, with a post-implementation review (e.g. [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md)) | Approval is a person in the session, not a tool gate |
+| Golden-path tenant onboarding: one request generates namespace, quota, RBAC, network policy, Vault role and alerts | **Designed** | [ADR-010](../decisions/ADR-010-golden-path-onboarding.md); generator and checks in CI (`tests/test_onboarding.py`); [CHG-2026-11-30](../changes/CHG-2026-11-30-golden-path-onboarding.md) awaiting approval | Not yet applied; team credentials (client certificates per group) are not issued |
 | GitOps reconciliation and drift detection | **Not started** | — | Changes are applied by hand from reviewed code |
 | Separation of duties enforced by tooling | **Not started** | — | One maintainer; no protected-environment approvals |
 

@@ -1,0 +1,7 @@
+---
+# Admission policies for tenant namespaces (ADR-010). Apply before
+# kubernetes/tenants, so the guard is in place before any team has "edit".
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - tenant-guard.yaml

@@ -1,0 +1,48 @@
+# Tenant guard (ADR-010). Tenant teams get the built-in "edit" role in their
+# own namespace. "edit" includes Kubernetes NetworkPolicy, and Cilium adds
+# every allow together, so a team could write an ipBlock 0.0.0.0/0 policy
+# and reopen what the platform's default deny closes (ADR-008). Network
+# policy in tenant namespaces is the platform's: this rejects tenant teams'
+# NetworkPolicy writes at admission. The platform's own Cilium policies are
+# not in "edit" at all.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kif-tenant-guard
+  labels:
+    app.kubernetes.io/part-of: kif-tenants
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["networking.k8s.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["networkpolicies"]
+  matchConditions:
+    - name: requested-by-a-tenant-team
+      expression: >-
+        has(request.userInfo.groups) &&
+        request.userInfo.groups.exists(g, g.startsWith('kif:tenant:'))
+  validations:
+    - expression: "false"
+      reason: Forbidden
+      message: >-
+        Network policy in tenant namespaces is owned by the platform
+        (ADR-008, ADR-010). Ask for an allow in your tenant request.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: kif-tenant-guard
+  labels:
+    app.kubernetes.io/part-of: kif-tenants
+spec:
+  policyName: kif-tenant-guard
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kif.io/tenant
+          operator: Exists

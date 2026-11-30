@@ -7,6 +7,7 @@ NAMESPACE="${VAULT_TEST_NAMESPACE:-debug-system}"
 CA_FILE="${VAULT_INTERNAL_CA_FILE:-/usr/local/share/ca-certificates/kif-internal-root-ca.crt}"
 VAULT_ADDR_VALUE="${VAULT_ADDR:-https://vault.kif.io:8200}"
 VAULT_ROLE="${VAULT_KUBERNETES_ROLE:-prod-debug}"
+SERVICE_ACCOUNT="${VAULT_TEST_SERVICE_ACCOUNT:-prod-debug-sa}"
 APP_PATH="${VAULT_APP_PATH:-production-debug/application/smoke-test}"
 DB_PATH="${VAULT_DB_PATH:-production-debug/database/smoke-test}"
 NAME="vault-kubernetes-smoke-$(date +%s)"
@@ -39,9 +40,14 @@ metadata:
   name: ${NAME}
   labels:
     app.kubernetes.io/name: vault-kubernetes-smoke
+    # Tenant namespaces allow Vault egress only to labelled clients (ADR-010).
+    kif.io/vault-client: "true"
 spec:
   restartPolicy: Never
-  serviceAccountName: prod-debug-sa
+  serviceAccountName: ${SERVICE_ACCOUNT}
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
   automountServiceAccountToken: true
   containers:
     - name: test

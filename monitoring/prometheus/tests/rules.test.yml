@@ -791,3 +791,31 @@ tests:
             exp_annotations:
               summary: Vault's TLS certificate chain expires in under 14 days.
               runbook: docs/security/VAULT_RECOVERY_AND_ROTATION.md
+
+  # A tenant near its quota raises a ticket; a platform namespace does not.
+  - interval: 1m
+    input_series:
+      - series: 'kube_resourcequota{job="kube-state-metrics", namespace="app-team-c", resourcequota="tenant-quota", resource="limits.memory", type="hard"}'
+        values: '268435456x40'
+      - series: 'kube_resourcequota{job="kube-state-metrics", namespace="app-team-c", resourcequota="tenant-quota", resource="limits.memory", type="used"}'
+        values: '134217728x10 251658240x30'
+      - series: 'kube_resourcequota{job="kube-state-metrics", namespace="kube-system", resourcequota="q", resource="pods", type="hard"}'
+        values: '10x40'
+      - series: 'kube_resourcequota{job="kube-state-metrics", namespace="kube-system", resourcequota="q", resource="pods", type="used"}'
+        values: '10x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: TenantQuotaNearlyFull
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: TenantQuotaNearlyFull
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: kube-state-metrics
+              namespace: app-team-c
+              resourcequota: tenant-quota
+              resource: limits.memory
+            exp_annotations:
+              summary: "Tenant app-team-c is using 93.75% of its limits.memory quota."
+              runbook: docs/runbooks/tenant-namespaces.md
