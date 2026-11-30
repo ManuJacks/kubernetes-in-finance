@@ -1,0 +1,66 @@
+---
+# cosign-system under the default deny (ADR-008).
+#
+# In:  the API server calls the admission webhook on 8443.
+# Out: the API; the registries the policies trust (signatures are stored
+#      next to the image) and Docker Hub for lookups; the Sigstore TUF root
+#      and Rekor log. Any other registry is unreachable: an image from it
+#      cannot be resolved or verified, and is rejected after the 10-second
+#      webhook timeout, in warn mode too (fail closed).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: policy-controller
+  namespace: cosign-system
+  labels:
+    app.kubernetes.io/part-of: kif-network-policy
+spec:
+  description: "policy-controller: webhook from the API; out to the API, trusted registries and Sigstore."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: policy-controller
+  ingress:
+    - fromEntities: ["kube-apiserver", "remote-node", "host"]
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: cgr.dev
+        # cgr.dev serves blobs (including signatures) from this one R2 bucket.
+        # The exact name, not *.r2.cloudflarestorage.com: that would open
+        # every R2 bucket on the internet.
+        - matchName: 9236a389bd48b984df91adc1bc924620.r2.cloudflarestorage.com
+        # Docker Hub, read-only lookups: the webhook resolves every tag to a
+        # digest. Without it an unsigned Docker Hub image times out (10 s)
+        # instead of getting the policy's answer.
+        - matchName: registry-1.docker.io
+        - matchName: auth.docker.io
+        - matchName: index.docker.io
+        - matchName: ghcr.io
+        - matchName: pkg-containers.githubusercontent.com
+        - matchName: tuf-repo-cdn.sigstore.dev
+        - matchName: rekor.sigstore.dev
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toEntities: ["kube-apiserver"]
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP

@@ -15,6 +15,8 @@ metadata:
   labels:
     app.kubernetes.io/part-of: kif-tenants
     kif.io/tenant: team-c
+    # ADR-012: every pod image must carry a trusted Sigstore signature.
+    policy.sigstore.dev/include: "true"
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
     pod-security.kubernetes.io/warn: restricted
@@ -149,13 +151,15 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
-        runAsUser: 101
-        runAsGroup: 101
+        runAsUser: 65532
+        runAsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: web
-          image: nginxinc/nginx-unprivileged:1.27-alpine
+          # Signed by Chainguard's release workflow (ADR-012); pinned by
+          # digest, scanned in CI (scripts/supply-chain/images.txt).
+          image: cgr.dev/chainguard/nginx@sha256:d239032a6d1b60f24b60dc3366fcd4130e27b1a8f6c0c112c234b88db09755b9
           ports:
             - containerPort: 8080
           readinessProbe:
@@ -177,8 +181,16 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: nginx-tmp
+              mountPath: /var/lib/nginx/tmp
+            - name: run
+              mountPath: /var/run
       volumes:
         - name: tmp
+          emptyDir: {}
+        - name: nginx-tmp
+          emptyDir: {}
+        - name: run
           emptyDir: {}
 ---
 apiVersion: v1

@@ -93,7 +93,7 @@ jobs:
 
       - name: ShellCheck
         run: |
-          shellcheck -x scripts/*.sh scripts/gameday/*.sh scripts/drills/*.sh scripts/alerting/*.sh scripts/dr/*.sh
+          shellcheck -x scripts/*.sh scripts/gameday/*.sh scripts/drills/*.sh scripts/alerting/*.sh scripts/dr/*.sh scripts/supply-chain/*.sh
           shellcheck -s sh monitoring/collectors/*.sh monitoring/alertmanager/tests/*.sh
 
       - name: pytest
@@ -140,6 +140,18 @@ jobs:
 
       - name: Dashboards are valid JSON
         run: for f in monitoring/grafana/dashboards/*.json; do python3 -m json.tool "$f" >/dev/null; done
+
+  images:
+    name: Image supply chain
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      # Every image allowed in tenant namespaces: pinned by digest, signed by
+      # the identity the cluster trusts, and free of fixed HIGH/CRITICAL
+      # vulnerabilities unless a dated exemption says otherwise (ADR-012).
+      - name: Verify signatures and scan
+        run: scripts/supply-chain/verify-images.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
   secrets:
     name: Secret scan

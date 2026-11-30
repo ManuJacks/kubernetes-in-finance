@@ -45,6 +45,23 @@ spec:
   prune: true
   wait: true
 ---
+# Image verification (ADR-012) before tenants opt in to it.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kif-supply-chain
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: kif-network-policy
+  sourceRef: {kind: GitRepository, name: kif}
+  path: ./kubernetes/supply-chain
+  interval: 5m
+  retryInterval: 1m
+  timeout: 3m
+  prune: true
+  wait: true
+---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -54,6 +71,7 @@ spec:
   dependsOn:
     - name: kif-admission
     - name: kif-network-policy
+    - name: kif-supply-chain
   sourceRef: {kind: GitRepository, name: kif}
   path: ./kubernetes/tenants
   interval: 5m

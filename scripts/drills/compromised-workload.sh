@@ -30,7 +30,8 @@ POD=attacker
 KEEP=0
 [ "${1:-}" = "--keep" ] && KEEP=1
 VAULT_ADDR_IP="${VAULT_ADDR_IP:-10.97.3.1}"
-IMAGE="${ATTACKER_IMAGE:-curlimages/curl:8.11.1}"
+# Signed and pinned (ADR-012): the shell variant, for sleep and exec.
+IMAGE="${ATTACKER_IMAGE:-cgr.dev/chainguard/curl@sha256:7f5553fea6f568b1a08d2431ddb52daeaba0b457a40a8a27dda098fde8b81646}"
 
 cleanup() {
     [ "$KEEP" -eq 1 ] || kubectl -n "$NS" delete pod "$POD" --ignore-not-found --wait=false >/dev/null
@@ -52,8 +53,8 @@ spec:
   restartPolicy: Never
   securityContext:
     runAsNonRoot: true
-    runAsUser: 100
-    runAsGroup: 101
+    runAsUser: 65532
+    runAsGroup: 65532
     seccompProfile:
       type: RuntimeDefault
   containers:

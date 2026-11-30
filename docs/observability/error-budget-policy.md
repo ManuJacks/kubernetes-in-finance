@@ -134,7 +134,7 @@ Decisions:
    these are on the API path. Undone with `kubectl delete -k kubernetes/flux`;
    the objects it manages stay in place.
 3. **Image signature verification**
-   (`CHG-2026-11-30-image-verification`):
+   ([CHG-2026-11-30-image-verification](../changes/CHG-2026-11-30-image-verification.md)):
    allowed, exceptions 2 and 3. It applies only in tenant namespaces that
    opt in, and is off the API path. Because of the freeze it starts in
    **warn** mode and is switched to enforce only after the drill passes.

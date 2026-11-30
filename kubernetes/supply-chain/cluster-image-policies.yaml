@@ -1,0 +1,44 @@
+---
+# Which images tenant namespaces may run (ADR-012). Keyless Sigstore
+# signatures: the identity is the GitHub Actions workflow that built the
+# image, issued by GitHub's OIDC provider and logged in Rekor.
+#
+# mode: warn while the error budget policy requires new admission controls
+# to start in warn mode (decision 3, 2026-11-30). Switch both to enforce,
+# and no-match-policy to deny, once tenants run with no warnings.
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: chainguard-images
+spec:
+  mode: warn
+  images:
+    - glob: "cgr.dev/chainguard/**"
+  authorities:
+    - name: chainguard-release
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          - issuer: https://token.actions.githubusercontent.com
+            subject: https://github.com/chainguard-images/images/.github/workflows/release.yaml@refs/heads/main
+      ctlog:
+        url: https://rekor.sigstore.dev
+---
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: manujacks-releases
+spec:
+  mode: warn
+  images:
+    - glob: "ghcr.io/manujacks/**"
+  authorities:
+    - name: tagged-release-workflow
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          - issuer: https://token.actions.githubusercontent.com
+            # yamllint disable-line rule:line-length
+            subjectRegExp: '^https://github\.com/ManuJacks/(production-debug|kubernetes-in-finance)/\.github/workflows/publish-container\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
+      ctlog:
+        url: https://rekor.sigstore.dev
