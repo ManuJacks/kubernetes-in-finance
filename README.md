@@ -107,7 +107,7 @@ See the [Platform Architecture Overview](docs/architecture/overview.md).
 | Kubernetes bootstrap | [ADR-003: Kubernetes Bootstrap](docs/decisions/ADR-003-kubernetes-bootstrap.md) |
 | Networking | [ADR-004: Networking](docs/decisions/ADR-004-networking.md) |
 | CI orchestration | [ADR-005: GitHub Actions](docs/decisions/ADR-005-github-actions-orchestration.md) |
-| Alerting | [ADR-006: Alerting policy](docs/decisions/ADR-006-alerting-policy.md) |
+| Alerting | [ADR-006: Alerting policy](docs/decisions/ADR-006-alerting-policy.md) (accepted) |
 | Secrets management | [ADR-007: External Vault](docs/decisions/ADR-007-external-vault-secrets-management.md) |
 | Network policy | [ADR-008: Default deny with Cilium](docs/decisions/ADR-008-network-policy.md) (accepted) |
 | Vault auto-unseal | ADR-009: reserved; deferred ([CHG-2026-11-29](docs/changes/CHG-2026-11-29-vault-auto-unseal.md)) |

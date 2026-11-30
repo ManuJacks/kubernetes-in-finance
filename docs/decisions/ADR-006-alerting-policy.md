@@ -1,6 +1,6 @@
 # ADR-006: Alerting policy: what pages, what raises a ticket
 
-- **Status:** Proposed (for review)
+- **Status:** Accepted 2026-11-30 by the platform owner (proposed 2026-11-22; in use since, its inventory enforced by `tests/test_monitoring.py`)
 - **Date:** 2026-11-22
 
 ## Context
