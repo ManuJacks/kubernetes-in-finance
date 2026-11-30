@@ -39,10 +39,10 @@ Rules:
 | State | Count |
 |---|---|
 | Proven | 19 |
-| Tested | 5 |
+| Tested | 6 |
 | Implemented | 2 |
 | Designed | 2 |
-| Not started | 6 |
+| Not started | 5 |
 | Boundary | 1 |
 | **Total** | **35** |
 
@@ -110,7 +110,7 @@ Rules:
 | Recorded changes with review | **Proven** | [docs/changes](../changes/): risk, backout and test plan, with a post-implementation review (e.g. [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md)) | Approval is a person in the session, not a tool gate |
 | Golden-path tenant onboarding: one request generates namespace, quota, RBAC, network policy, Vault role and alerts | **Proven** | [ADR-010](../decisions/ADR-010-golden-path-onboarding.md), applied by [CHG-2026-11-30](../changes/CHG-2026-11-30-golden-path-onboarding.md). New tenant `app-team-c` **ONBOARDED** by `scripts/drills/tenant-onboarding.sh`: Pod Security, quota, team RBAC, network containment and Vault (own path allowed, other tenant 403) ([evidence](../security/evidence/2026-11-30-golden-path-onboarding.md)); the generator is checked in CI | Team access proven by impersonation only: no team client certificates are issued yet. Applied by hand until Flux |
 | GitOps reconciliation and drift detection | **Not started** | — | Changes are applied by hand from reviewed code |
-| Separation of duties enforced by tooling | **Not started** | — | One maintainer; no protected-environment approvals |
+| Separation of duties enforced by tooling | **Tested** | [CHG-2026-11-30-branch-protection](../changes/CHG-2026-11-30-branch-protection.md): `main` needs a pull request and green CI in both repositories, enforced for administrators; a direct push was rejected (GH006) | One maintainer: 0 required approvals, so no second reviewer. Vault and host steps use personal credentials outside GitHub |
 
 ### Financial workload
 

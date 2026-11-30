@@ -28,8 +28,8 @@ It is a lab platform, not a production deployment; the limitations are listed
 
 **Where things stand:** the [platform assurance](docs/assurance/PLATFORM_ASSURANCE.md)
 table gives every capability a state (Designed, Implemented, Tested or
-Proven) and links its evidence. As of 2026-11-30: 19 proven, 5 tested,
-2 implemented, 2 designed, 6 not started, and one documented boundary.
+Proven) and links its evidence. As of 2026-11-30: 19 proven, 6 tested,
+2 implemented, 2 designed, 5 not started, and one documented boundary.
 
 ### Evidence
 
