@@ -155,7 +155,8 @@ validation evidence and known limitations are documented.
 - [ ] Monitoring failures are detectable.
       _Partial: a missing probe and a stale backup collector raise tested
       alerts; failure of Prometheus itself is not detected. An external dead
-      man's switch is planned in [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md)._
+      man's switch is planned in [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md)
+      but deferred._
 
 ## 9. Disaster Recovery and Resilience
 

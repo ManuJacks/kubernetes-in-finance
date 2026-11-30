@@ -1,7 +1,8 @@
 # ADR-008: Default-deny network policy with Cilium
 
-- **Status:** Proposed. Policies written and validated; applying them is
-  [CHG-2026-11-29-network-default-deny](../changes/CHG-2026-11-29-network-default-deny.md)
+- **Status:** Accepted 2026-11-29. Applied by
+  [CHG-2026-11-29-network-default-deny](../changes/CHG-2026-11-29-network-default-deny.md);
+  the drill reports CONTAINED
 - **Scope:** every namespace except `kube-system` (a later phase)
 - **Date:** 2026-11-29
 

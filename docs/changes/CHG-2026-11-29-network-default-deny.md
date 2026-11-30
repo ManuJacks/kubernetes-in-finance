@@ -12,8 +12,8 @@ Written with the production-debug Change template
 | Implemented by | `kubectl apply -k kubernetes/tenants` and `kubectl apply -k kubernetes/network-policy` |
 | Risk | **Moderate.** A wrong allow silently cuts a workload off (drops are silent). The ones that matter: the grant reaper (grant expiry), the Vault smoke test, and the production-debug pods. Mitigated by validating each construct in a throwaway namespace first, a server-side dry run, static tests, a scripted live check right after applying, and a one-command backout. `kube-system`, monitoring and the API are not selected |
 | Change window | Operator present; about 20 minutes; nothing else changing in the cluster |
-| Pull request | Not yet |
-| Status | **Draft: awaiting approval.** Nothing applied |
+| Pull request | [#21](https://github.com/ManuJacks/kubernetes-in-finance/pull/21) (policies, merged 396ed7c); results in the close-out pull request |
+| Status | **Implemented 2026-11-29 23:56:36Z.** Approved by the platform owner; V1–V7 passed |
 
 ## Justification
 
@@ -82,7 +82,7 @@ correcting one allow within 15 minutes.
 
 | Question | Answer |
 |---|---|
-| Implemented as planned? | |
-| Success check met? | |
-| Unplanned impact? | |
-| Lesson | |
+| Implemented as planned? | Yes: the two applies, back to back, as written |
+| Success check met? | Yes. The drill reports CONTAINED with a Hubble drop for each of the 7 paths; V2–V7 pass ([evidence](../security/evidence/2026-11-29-network-default-deny.md) section 3) |
+| Unplanned impact? | None. Two things looked odd and were explained: the reaper's Job list was briefly empty (the history limit of 1, after the reaper test's own Job), and Hubble shows IPv6 drops that Cilium makes regardless of policy |
+| Lesson | Validating each construct in a throwaway namespace first meant the live apply had no surprises. A V6-style watch needs to separate `Policy denied` from other drop reasons, or noise looks like breakage |
