@@ -1,0 +1,49 @@
+---
+# Flux (CHG-2026-11-30-flux-gitops): source-controller and kustomize-controller
+# only. They apply kubernetes/admission, kubernetes/network-policy and
+# kubernetes/tenants from main, and put back anything changed by hand.
+#
+# First install, by hand:   kubectl apply -k kubernetes/flux
+# After that, Flux applies this directory itself (Kustomization kif-flux).
+#
+# gotk-components.yaml is generated, never edited:
+#   flux install --components=source-controller,kustomize-controller --export
+# Everything local is a patch below.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - gotk-components.yaml
+  - network-policy.yaml
+  - sync.yaml
+patches:
+  # Flux's own NetworkPolicies allow all egress ("allow-egress"). Cilium adds
+  # allows together, so that would reopen the default deny for flux-system.
+  # network-policy.yaml allows exactly what the two controllers need.
+  - target: {kind: NetworkPolicy, name: allow-egress}
+    patch: |
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: {name: allow-egress, namespace: flux-system}
+  - target: {kind: NetworkPolicy, name: allow-scraping}
+    patch: |
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: {name: allow-scraping, namespace: flux-system}
+  - target: {kind: NetworkPolicy, name: allow-webhooks}
+    patch: |
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: {name: allow-webhooks, namespace: flux-system}
+  # Workers have about 1.3 GiB allocatable each. The defaults allow 1 GiB per
+  # controller; this repository is small, so 256 MiB is ample.
+  - target: {kind: Deployment, name: "(source|kustomize)-controller"}
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: 256Mi
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/cpu
+        value: 500m

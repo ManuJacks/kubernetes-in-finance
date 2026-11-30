@@ -1,0 +1,79 @@
+---
+# What Flux applies, and from where. Public repository: no credentials.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: kif
+  namespace: flux-system
+spec:
+  url: https://github.com/ManuJacks/kubernetes-in-finance
+  ref:
+    branch: main
+  interval: 5m
+  # Only the manifests; docs and scripts do not need to be fetched.
+  ignore: |
+    /*
+    !/kubernetes/
+---
+# Order: the admission guard and the network baseline before tenants, as
+# CHG-2026-11-30-golden-path-onboarding requires.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kif-admission
+  namespace: flux-system
+spec:
+  sourceRef: {kind: GitRepository, name: kif}
+  path: ./kubernetes/admission
+  interval: 5m
+  retryInterval: 1m
+  timeout: 2m
+  prune: true
+  wait: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kif-network-policy
+  namespace: flux-system
+spec:
+  sourceRef: {kind: GitRepository, name: kif}
+  path: ./kubernetes/network-policy
+  interval: 5m
+  retryInterval: 1m
+  timeout: 2m
+  prune: true
+  wait: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kif-tenants
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: kif-admission
+    - name: kif-network-policy
+  sourceRef: {kind: GitRepository, name: kif}
+  path: ./kubernetes/tenants
+  interval: 5m
+  retryInterval: 1m
+  timeout: 3m
+  prune: true
+  wait: true
+---
+# Flux applies its own manifests too, so a hand edit to Flux is put back.
+# No prune: a mistake here must not delete the controllers.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kif-flux
+  namespace: flux-system
+spec:
+  sourceRef: {kind: GitRepository, name: kif}
+  path: ./kubernetes/flux
+  interval: 10m
+  retryInterval: 2m
+  timeout: 3m
+  prune: false
+  wait: false
