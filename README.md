@@ -28,8 +28,8 @@ It is a lab platform, not a production deployment; the limitations are listed
 
 **Where things stand:** the [platform assurance](docs/assurance/PLATFORM_ASSURANCE.md)
 table gives every capability a state (Designed, Implemented, Tested or
-Proven) and links its evidence. As of 2026-11-30: 20 proven, 7 tested,
-2 implemented, 2 designed, 3 not started, and one documented boundary.
+Proven) and links its evidence. As of 2026-11-30: 21 proven, 7 tested,
+1 implemented, 2 designed, 3 not started, and one documented boundary.
 
 ### Evidence
 
@@ -42,7 +42,7 @@ Proven) and links its evidence. As of 2026-11-30: 20 proven, 7 tested,
 | [Incident: clock drift after host suspend](docs/incidents/2026-11-21-clock-drift-after-host-suspend.md) | Clocks up to 4.5 h apart caused intermittent API 401s; an API server ran outside kubelet control for three days. Root-caused, fixed in code, verified live |
 | [Incident: etcd cross-zone NAT](docs/incidents/2026-11-05-etcd-cross-zone-nat.md) | etcd peer TLS failures caused by source NAT between zones |
 | [Incidents 2026-11-22](docs/incidents/INC-2026-11-22-api-outage-multipassd.md) | An API outage after the hypervisor daemon crashed, and a [worker out of memory](docs/incidents/INC-2026-11-22-worker2-memory-exhaustion.md); with [problem records](docs/problems/) for the causes underneath |
-| [Monitoring: SLO, RPO and RTO evidence](docs/monitoring/README.md) | Prometheus, Grafana and Alertmanager outside the cluster: nine recovery KPIs (1 h RPO from hourly backups, per-node backup success, weekly timed restore drills, 99.9% API availability SLO with burn-rate alerts, MTTD ≤ 5 min). Alerts delivered to ntfy, verified end to end. Rules and routing unit-tested in CI |
+| [Monitoring: SLO, RPO and RTO evidence](docs/monitoring/README.md) | Prometheus, Grafana and Alertmanager outside the cluster: nine recovery KPIs (1 h RPO from hourly backups, per-node backup success, weekly timed restore drills, a 99% API availability SLO on awake time with burn-rate alerts and an [error budget policy](docs/observability/error-budget-policy.md), MTTD ≤ 5 min). Alerts delivered to ntfy, verified end to end. Rules and routing unit-tested in CI |
 | [Acceptance criteria](docs/testing/acceptance-criteria.md) | Each ticked item links to its evidence; unproven items stay open |
 
 ## Architecture
@@ -59,8 +59,12 @@ Proven) and links its evidence. As of 2026-11-30: 20 proven, 7 tested,
   Kubernetes auth for workloads.
 - **Prometheus, Alertmanager and Grafana:** outside the cluster on the host,
   alerting to ntfy.
-- **Flux CD:** not adopted yet (see the
-  [assurance gaps](docs/assurance/PLATFORM_ASSURANCE.md#next-in-order)).
+- **Flux 2.9 (source and kustomize controllers):** applies admission,
+  network policy, tenants and image verification from `main`, and puts
+  back hand edits ([ADR-011](docs/decisions/ADR-011-gitops-flux.md)).
+- **sigstore policy-controller:** tenant namespaces may run only images
+  with a trusted signature, pinned by digest; warn mode for now
+  ([ADR-012](docs/decisions/ADR-012-image-verification.md)).
 
 ### Topology
 
@@ -106,7 +110,10 @@ See the [Platform Architecture Overview](docs/architecture/overview.md).
 | Alerting | [ADR-006: Alerting policy](docs/decisions/ADR-006-alerting-policy.md) |
 | Secrets management | [ADR-007: External Vault](docs/decisions/ADR-007-external-vault-secrets-management.md) |
 | Network policy | [ADR-008: Default deny with Cilium](docs/decisions/ADR-008-network-policy.md) (accepted) |
+| Vault auto-unseal | ADR-009: reserved; deferred ([CHG-2026-11-29](docs/changes/CHG-2026-11-29-vault-auto-unseal.md)) |
 | Tenant onboarding | [ADR-010: Golden-path onboarding](docs/decisions/ADR-010-golden-path-onboarding.md) (accepted) |
+| GitOps | [ADR-011: Flux applies the platform from `main`](docs/decisions/ADR-011-gitops-flux.md) (accepted) |
+| Image supply chain | [ADR-012: Signed images only, by digest](docs/decisions/ADR-012-image-verification.md) (accepted; warn mode) |
 
 ## Engineering Standards and Governance
 
@@ -117,6 +124,7 @@ See the [Platform Architecture Overview](docs/architecture/overview.md).
 - [Acceptance Criteria](docs/testing/acceptance-criteria.md)
 - [Change records](docs/changes/)
 - [Disaster recovery plan](docs/dr/DR-PLAN-full-platform.md)
+- [Error Budget Policy](docs/observability/error-budget-policy.md)
 - [Observability Strategy](docs/observability/strategy.md)
 - [Alerting Policy](docs/observability/alerting-policy.md)
 - [AI Engineering Governance](docs/ai-engineering/AI_ENGINEERING_GOVERNANCE.md)
@@ -196,7 +204,7 @@ regulatory compliance.
   default deny ([ADR-008](docs/decisions/ADR-008-network-policy.md)); the
   platform namespace and host traffic are a later phase.
 - **GitOps covers the Kubernetes objects only.** Flux applies admission,
-  network policy and tenants from `main` and puts back hand edits
+  network policy, tenants and image verification from `main` and puts back hand edits
   ([CHG-2026-11-30](docs/changes/CHG-2026-11-30-flux-gitops.md)). Ansible,
   Terraform, monitoring and Vault are still applied by the operator.
 - **Vault is single-node and needs a person to unseal it** after any restart.
@@ -206,6 +214,13 @@ regulatory compliance.
   Prometheus or the host is down. An external dead man's switch is planned
   in the same change, also deferred. Alerts go to ntfy, a best-effort push service, not a
   paging system with escalation.
+- **Image verification warns, it does not block yet.** Unsigned images in
+  tenant namespaces are admitted with a warning until enforcement is
+  switched on; platform namespaces are not verified
+  ([ADR-012](docs/decisions/ADR-012-image-verification.md)).
+- **The API error budget is spent** (2026-11-30, by the undeclared DR), so
+  the [error budget policy](docs/observability/error-budget-policy.md)'s
+  freeze applies: no drills and no changes on the API path until it recovers.
 - **Backups:** etcd snapshots are kept on the host (outside the VMs). The
   Vault snapshot, the DR key and the host PKI are on one USB disk, with no
   second off-site copy yet.

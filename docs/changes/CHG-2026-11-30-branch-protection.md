@@ -37,6 +37,7 @@ passing commits reach it.
 | V1 | `gh api` returns the settings above for both repositories | PASS |
 | V2 | Direct push of an empty commit to kif `main` | **Rejected**: `GH006: Protected branch update failed ... Changes must be made through a pull request ... 5 of 5 required status checks are expected`; `origin/main` unchanged at `dc28252` |
 | V3 | PR #24 while CI was running | `mergeStateStatus: BLOCKED` |
+| V4 | After #27 merged, `Image supply chain` added to kif `main`'s required checks (6 in total) | PASS |
 
 ## Not covered
 

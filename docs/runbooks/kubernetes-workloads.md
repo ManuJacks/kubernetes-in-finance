@@ -89,6 +89,25 @@ Find the failing pods of the workload and follow the alert for their state
 (crash loop, Pending, image pull). A pod that is Running but not Ready is
 failing its readiness probe: `kubectl -n <ns> describe pod <pod>`.
 
+**No pod at all in a tenant namespace** usually means admission refused it:
+Pod Security, the quota, or image verification (ADR-012). Admission errors
+appear on the ReplicaSet, not on a pod:
+
+```bash
+kubectl -n <ns> describe rs -l app.kubernetes.io/name=<app> | grep -A3 FailedCreate
+kubectl -n cosign-system get pods     # webhook down = no pod creation in tenant namespaces
+```
+
+`admission webhook "policy.sigstore.dev" denied the request` means the image
+lacks a trusted signature (enforce mode). The fix is a pull request that adds
+the image to `scripts/supply-chain/images.txt` and passes the CI gate, not a
+change on the cluster.
+
+**Tenant objects are applied by Flux** (ADR-011). A hand fix to a tenant
+Deployment, quota or policy is reverted within 5 minutes. Fix it in Git, or
+`flux suspend kustomization kif-tenants` for the duration of the incident and
+record it.
+
 ## KubeDaemonSetPodsUnavailable (ticket)
 
 For `cilium`, a node without an available agent has no pod networking: treat

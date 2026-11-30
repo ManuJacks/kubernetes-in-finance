@@ -46,14 +46,14 @@ writes `vault/policies/tenant-app-<tenant>.hcl`. Each tenant gets:
 
 | Object | Purpose |
 |---|---|
-| Namespace | Pod Security `restricted` (enforce, warn, audit); `kif.io/tenant` |
+| Namespace | Pod Security `restricted` (enforce, warn, audit); `kif.io/tenant`; since 2026-11-30 the image-verification opt-in (ADR-012) and never pruned by Flux (ADR-011) |
 | ResourceQuota `tenant-quota` | The size preset |
 | LimitRange `tenant-defaults` | Containers that set no resources still get requests and limits, so the quota does not reject them outright |
 | ServiceAccount `app` | The workload identity; no token is mounted unless a pod asks for one |
 | RoleBinding `tenant-edit` | The team's group gets the built-in `edit` role, in this namespace only |
 | CiliumNetworkPolicy `tenant-same-namespace` | ADR-008: pods reach their own namespace only |
 | CiliumNetworkPolicy `tenant-to-vault` (Vault tenants) | Pods labelled `kif.io/vault-client: "true"` may reach Vault: one host address, port 8200 |
-| `web` Deployment and Service (optional) | Runs as service account `app` |
+| `web` Deployment and Service (optional) | Runs as service account `app`; signed Chainguard nginx by digest since ADR-012 |
 
 `--check` regenerates in memory and fails on any difference: CI runs it,
 so a hand edit or a request changed without regenerating fails the build.
@@ -125,7 +125,8 @@ Workload alerts already cover every namespace. Onboarding adds one rule,
 ## Consequences
 
 - A new tenant is a pull request with a request file, plus its generated
-  output. Review the request; CI checks that the output matches it.
+  output. Review the request; CI checks that the output matches it. Since
+  ADR-011, merging is what applies it: Flux applies `main`.
 - Existing tenants gain a LimitRange, a service account, the team
   RoleBinding and a slightly different header. Their `web` pods restart
   once (the pod template now names service account `app`).

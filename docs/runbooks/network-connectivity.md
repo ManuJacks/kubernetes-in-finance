@@ -2,7 +2,7 @@
 # Runbook: Kubernetes Network Connectivity Validation
 
 - **Platform:** Kubernetes in Finance
-- **Last updated:** 2026-11-05
+- **Last updated:** 2026-11-30 (tests 6 and 7 adjusted for the default deny, ADR-008)
 - **CNI:** Cilium 1.20.4
 - **Routing:** VXLAN overlay
 - **Purpose:** Diagnose and validate connectivity from the infrastructure
@@ -168,7 +168,7 @@ To capture while generating traffic:
 
     sleep 2
 
-    kubectl --kubeconfig "$K" exec nettest-worker1 -- \
+    kubectl --kubeconfig "$K" -n nettest exec nettest-worker1 -- \
       wget -qO- -T 5 http://10.244.4.167:8080
 
     wait "$CAPTURE_PID" 2>/dev/null
@@ -180,16 +180,40 @@ Original node source IPs were visible in the outer packet headers.
 
 ## 8. Test 6: Cross-node pod connectivity
 
+Since 2026-11-29 every namespace except `kube-system` is default deny
+([ADR-008](../decisions/ADR-008-network-policy.md)). Pods in `default`
+cannot reach each other, so this test would fail with a timeout that looks
+like a network fault. Run it in a throwaway namespace that allows traffic
+within itself, as tenant namespaces do:
+
+    kubectl --kubeconfig "$K" create namespace nettest
+    kubectl --kubeconfig "$K" apply -f - <<'YAML'
+    apiVersion: cilium.io/v2
+    kind: CiliumNetworkPolicy
+    metadata:
+      name: same-namespace
+      namespace: nettest
+    spec:
+      endpointSelector: {}
+      ingress:
+        - fromEndpoints: [{}]
+      egress:
+        - toEndpoints: [{}]
+    YAML
+
+`nettest` is not managed by Flux and is not opted in to image verification,
+so it does not interfere with either. Every command below uses `-n nettest`.
+
 Create two temporary HTTP test pods pinned to separate workers:
 
-    kubectl --kubeconfig "$K" run nettest-worker1 \
+    kubectl --kubeconfig "$K" -n nettest run nettest-worker1 \
       --image=busybox:1.36 \
       --restart=Never \
       --overrides='{"spec":{"nodeName":"tf-ha-worker1"}}' \
       --command -- sh -c \
       'mkdir -p /www; echo worker1-ok > /www/index.html; httpd -f -p 8080 -h /www'
 
-    kubectl --kubeconfig "$K" run nettest-worker2 \
+    kubectl --kubeconfig "$K" -n nettest run nettest-worker2 \
       --image=busybox:1.36 \
       --restart=Never \
       --overrides='{"spec":{"nodeName":"tf-ha-worker2"}}' \
@@ -198,7 +222,7 @@ Create two temporary HTTP test pods pinned to separate workers:
 
 Check pod status and addresses:
 
-    kubectl --kubeconfig "$K" get pods -o wide
+    kubectl --kubeconfig "$K" -n nettest get pods -o wide
 
 Expected test pods:
 
@@ -209,10 +233,10 @@ Expected test pods:
 
 Test both directions:
 
-    kubectl --kubeconfig "$K" exec nettest-worker1 -- \
+    kubectl --kubeconfig "$K" -n nettest exec nettest-worker1 -- \
       wget -qO- -T 5 http://10.244.4.167:8080
 
-    kubectl --kubeconfig "$K" exec nettest-worker2 -- \
+    kubectl --kubeconfig "$K" -n nettest exec nettest-worker2 -- \
       wget -qO- -T 5 http://10.244.3.237:8080
 
 Expected responses:
@@ -220,11 +244,18 @@ Expected responses:
     worker2-ok
     worker1-ok
 
-**Validated:** Both directions passed on 2026-11-05.
+**Validated:** Both directions passed on 2026-11-05 (in `default`, before
+the default deny). Since 2026-11-30, the compromised-workload drill
+(`scripts/drills/compromised-workload.sh`) also exercises cross-node
+pod traffic, Service routing and DNS within a tenant on every run.
 
 ## 9. Test 7: Service routing
 
-Outstanding validation.
+Outstanding as a dedicated test. Partly covered: the tenant drills reach
+each tenant's `web` ClusterIP Service by name from another pod
+(`DNS + own namespace: web.<tenant>` in `scripts/drills/compromised-workload.sh`),
+and a cross-tenant name resolves but is blocked by policy. Replacing a
+backend pod while traffic flows is still untested.
 
 Create a ClusterIP Service selecting a test workload, then test
 access through its stable Service IP and DNS name.
@@ -341,10 +372,9 @@ Inspect:
 
 ## 13. Test cleanup
 
-Remove temporary test pods:
+Remove the test namespace (pods and policy with it):
 
-    kubectl --kubeconfig "$K" delete pod \
-      nettest-worker1 nettest-worker2
+    kubectl --kubeconfig "$K" delete namespace nettest
 
 Do not remove test pods until the required evidence has been
 captured.

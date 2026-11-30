@@ -21,7 +21,7 @@ regulatory compliance or a production banking platform.
 
 Ticked items have evidence linked from the
 [platform assurance](../assurance/PLATFORM_ASSURANCE.md) table, which is the
-authoritative status (last reviewed 2026-11-29).
+authoritative status (last reviewed 2026-11-30).
 
 ### 1. Infrastructure foundation
 
@@ -46,8 +46,8 @@ authoritative status (last reviewed 2026-11-29).
 - [x] Deploy Cilium with eBPF kube-proxy replacement.
 - [x] Validate pod-to-pod and cross-node connectivity.
 - [ ] Validate Kubernetes Service routing and DNS.
-- [ ] Implement default-deny network policies.
-- [ ] Introduce Hubble for network flow visibility.
+- [x] Implement default-deny network policies (every namespace but `kube-system`; phase 2 deferred by the error budget policy).
+- [x] Introduce Hubble for network flow visibility.
 - [ ] Test network component failure and recovery.
 
 #### Next milestone: Kubernetes Service routing and DNS
@@ -79,23 +79,23 @@ the existing deployment first.
 
 ### 5. Security foundation
 
-- [ ] Define least-privilege Kubernetes RBAC.
-- [ ] Separate platform administration from workload identities.
+- [x] Define least-privilege Kubernetes RBAC (tenant `edit` plus the admission guard; expiring diagnostic grants).
+- [x] Separate platform administration from workload identities (per-tenant service account `app`, team groups, Vault roles bound to one service account).
 - [x] Establish secret handling and rotation practices.
-- [ ] Enforce workload security standards.
-- [ ] Scan container images and dependencies.
+- [x] Enforce workload security standards (Pod Security `restricted` in tenant namespaces).
+- [x] Scan container images (CI gate for every tenant image; dependencies not yet).
 - [ ] Generate and retain software bills of materials.
-- [ ] Establish image provenance and deployment verification.
+- [ ] Establish image provenance and deployment verification (signatures verified at admission in **warn** mode; ticks when enforced).
 
 ### 6. Financial-services control practices
 
 - [ ] Protect audit logs through documented retention and access controls.
 - [ ] Map relevant OSFI guidance to demonstrable engineering controls.
-- [ ] Establish auditable change approval and production promotion.
+- [x] Establish auditable change approval and production promotion (change records, protected `main`, Flux applies only `main`).
 - [ ] Demonstrate separation of duties.
 - [x] Enable and protect Kubernetes audit evidence.
 - [ ] Record deployment identity, approval and release history.
-- [ ] Document third-party and software supply-chain risks.
+- [x] Document third-party and software supply-chain risks (ADR-012, exemption SC-1).
 - [ ] Define evidence retention and access expectations.
 
 ### 7. Resilience and disaster recovery
@@ -136,10 +136,10 @@ the existing deployment first.
 - [ ] Automate controlled Kubernetes control-plane and worker expansion.
 - [ ] Implement automated platform health and acceptance validation.
 - [ ] Introduce a secured self-hosted runner for access to the private Multipass network.
-- [ ] Enforce protected branches, workflow permissions and deployment approvals.
+- [ ] Enforce protected branches, workflow permissions and deployment approvals (protected branches and read-only workflow permissions done; no deployment approvals while nothing deploys from CI).
 - [ ] Protect deployment credentials and prevent secrets from entering logs or artifacts.
 - [ ] Retain workflow execution history and deployment evidence.
-- [ ] Evaluate Flux for continuous reconciliation of Kubernetes workloads, complementary to CI/CD orchestration.
+- [x] Evaluate Flux for continuous reconciliation of Kubernetes workloads, complementary to CI/CD orchestration (adopted, ADR-011).
 
 ## External control references
 

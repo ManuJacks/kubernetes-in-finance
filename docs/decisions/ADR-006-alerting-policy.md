@@ -5,7 +5,7 @@
 
 ## Context
 
-The platform has 35 alerts (9 pages) across the API SLO, etcd backups, recovery drills,
+The platform has 41 alerts (11 pages; count on 2026-11-30, inventory below) across the API SLO, etcd backups, recovery drills,
 the alerting pipeline, node resources and (since kube-state-metrics) workload
 state. They reach one person through ntfy: `page` at urgent priority,
 repeating every 4 hours; `ticket` at default priority, repeating daily.

@@ -8,7 +8,7 @@ The aim is to keep configuration from being mistaken for capability. A
 capability that exists in code but has never been exercised is recorded
 as *Implemented*, not as done.
 
-Last reviewed: 2026-11-30, after the [error budget policy](../observability/error-budget-policy.md) was adopted.
+Last reviewed: 2026-11-30, in a full document review after Flux, image verification and the [error budget policy](../observability/error-budget-policy.md) went live.
 
 ## States
 
@@ -38,9 +38,9 @@ Rules:
 
 | State | Count |
 |---|---|
-| Proven | 20 |
+| Proven | 21 |
 | Tested | 7 |
-| Implemented | 2 |
+| Implemented | 1 |
 | Designed | 2 |
 | Not started | 3 |
 | Boundary | 1 |
@@ -66,7 +66,7 @@ Rules:
 | Cilium 1.20.4 with kube-proxy replacement; cross-node pod traffic | **Tested** | [Acceptance criteria section 3](../testing/acceptance-criteria.md#3-kubernetes-networking); recovered without re-installation in the DR | No recorded Cilium agent failure test |
 | Service routing and in-cluster DNS | **Tested** (partial) | The Vault smoke test resolves `vault.kif.io` and reaches Vault from a pod ([evidence](../security/evidence/2026-11-27-vault-tokenreview-credential.md)) | ClusterIP routing and cross-namespace DNS not yet tested ([roadmap](../architecture/roadmap.md)) |
 | Default-deny network policy | **Proven** | [ADR-008](../decisions/ADR-008-network-policy.md), applied by [CHG-2026-11-29](../changes/CHG-2026-11-29-network-default-deny.md). The compromised-workload drill went from 7 of 7 paths open to **CONTAINED**, with a Hubble drop for each ([evidence](../security/evidence/2026-11-29-network-default-deny.md)); the reaper, Vault smoke test and production-debug's 27 admission cases still pass | `kube-system` is open (phase 2); host traffic is not filtered; no L7 rules |
-| Hubble flow visibility | **Implemented** | `hubble-relay` and `hubble-ui` run in `kube-system` | No recorded use as evidence |
+| Hubble flow visibility | **Proven** | Used as evidence and for diagnosis: a drop for each blocked path in the [default-deny evidence](../security/evidence/2026-11-29-network-default-deny.md); on 2026-11-30 it showed the image-verification webhook's dropped egress (an R2 blob host and Docker Hub), which was the cause of three failed drill checks ([CHG-2026-11-30-image-verification](../changes/CHG-2026-11-30-image-verification.md#found-during-the-change)) | Queried from inside a Cilium agent (`hubble observe`); no Hubble CLI on the host, and flows are not retained |
 
 ### Security and identity
 
@@ -127,13 +127,21 @@ These come from the gaps above and fit the host's memory headroom:
    revert, but it is **deferred by the
    [error budget policy](../observability/error-budget-policy.md#decisions-made-under-this-policy)**
    until the budget is at least Low.
-2. An alert when a Flux Kustomization stays not Ready (kube-state-metrics
+2. Image verification to **enforce** (`mode: enforce`, `no-match-policy:
+   deny`) once tenants have run a day with no warnings
+   ([ADR-012](../decisions/ADR-012-image-verification.md)).
+3. Rebuild production-debug on a patched base before exemption SC-1 ends
+   (2026-12-14).
+4. An alert when a Flux Kustomization stays not Ready (kube-state-metrics
    custom resource metrics, no extra controller).
 
 Done: Cilium default deny for every namespace but `kube-system`
 ([CHG-2026-11-29](../changes/CHG-2026-11-29-network-default-deny.md));
 golden-path onboarding ([CHG-2026-11-30](../changes/CHG-2026-11-30-golden-path-onboarding.md));
-Flux ([CHG-2026-11-30](../changes/CHG-2026-11-30-flux-gitops.md)).
+Flux ([CHG-2026-11-30](../changes/CHG-2026-11-30-flux-gitops.md));
+branch protection ([CHG-2026-11-30](../changes/CHG-2026-11-30-branch-protection.md));
+image verification in warn mode ([CHG-2026-11-30](../changes/CHG-2026-11-30-image-verification.md));
+error budget policy ([CHG-2026-11-30](../changes/CHG-2026-11-30-realistic-error-budget.md)).
 
 Deferred: Vault auto-unseal and the external dead man's switch
 ([CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md)), until a

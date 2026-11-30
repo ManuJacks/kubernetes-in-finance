@@ -30,6 +30,12 @@ attention. The policy being enforced is
    `promtool` test reproducing the case. A non-actionable page gets a
    Problem record (`docs/problems/`) and each fix a Change record
    (`docs/changes/`), using the production-debug templates.
+5. Error budget ([policy](../observability/error-budget-policy.md)): record
+   the budget state, and compare the burn-rate design constant (280 awake
+   hours per 30 days) with
+   `max_over_time(sli:api_availability:counted_hours_30d[1d])`. If they
+   differ by more than 25%, recompute the fast and slow thresholds in
+   `api-availability-slo.yml` and the policy, with their tests.
 
 ## What to look for
 

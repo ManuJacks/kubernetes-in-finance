@@ -13,7 +13,7 @@ Written with the production-debug Change template
 | Risk | **Moderate.** A webhook with `failurePolicy: Fail` on pod creation in tenant namespaces: if it's down, tenant pods can't be created, though running pods keep running. Platform namespaces aren't opted in. Each tenant's `web` pod restarts once onto the new image |
 | Error budget at approval | **Exhausted**, −21.5 min, 77.7 counted hours. Allowed under freeze exceptions 2 (security) and 3 (off the API path). **Starts in warn mode, as the freeze requires** |
 | Pull request | [#27](https://github.com/ManuJacks/kubernetes-in-finance/pull/27) |
-| Status | **Stage 1 implemented 2026-11-30 05:00:12Z.** Stage 2 at merge, then the tenant drill. Stage 3 after a clean warn period |
+| Status | **Stages 1 and 2 implemented.** Stage 1 (webhook, policies) 2026-11-30 05:00:12Z by hand; stage 2 by Flux after the merge (`cdaab74`): tenants opted in, `web` rolled 05:17:58Z. Stage 3 (enforce) after a clean warn period |
 
 ## Verification and evidence
 
@@ -25,7 +25,7 @@ Written with the production-debug Change template
 | V4 | CI gate on a bad list (negative test): a tag, an unsigned image and a vulnerable signed image | All three FAIL, exit 1 |
 | V5 | New `web` Deployment in a throwaway opted-in, restricted namespace | Rolled out, Ready, on the signed digest |
 | V6 | New images live: tenant Vault smoke test (`app-team-c`: login, 404/403); production-debug Vault smoke test (200/403); compromised-workload drill | PASS, PASS, CONTAINED |
-| V7 | After merge: `scripts/drills/tenant-onboarding.sh` for each tenant, including the opt-in label and the unsigned-image check | Pending stage 2 |
+| V7 | After merge: `scripts/drills/tenant-onboarding.sh` for each tenant, including the opt-in label and the unsigned-image check | **ONBOARDED** for `app-team-a`, `-b`, `-c`; unsigned image "admitted with warning"; 0 webhook warnings for the real tenant pods |
 
 Drill output, 2026-11-30, verbatim:
 

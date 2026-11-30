@@ -74,16 +74,30 @@ read a tenant namespace, and only for the length of an incident:
 
 | Approval | Owner | Where | Enforced by |
 |---|---|---|---|
-| Namespace label `production-debug/diagnosable: "true"` | Platform (this repo) | `kubernetes/tenants/<ns>.yaml` | API server: ValidatingAdmissionPolicy `production-debug-access-guard` |
+| Namespace label `production-debug/diagnosable: "true"` | Platform (this repo) | `diagnosable: true` in `kubernetes/tenants/requests/<tenant>.yaml` | API server: ValidatingAdmissionPolicy `production-debug-access-guard` |
 | Namespace listed in `access/<env>.namespaces` | production-debug maintainers | production-debug repo | `scripts/grant-incident-access.sh` |
 
-A new tenant namespace is **not** diagnosable by default. To approve one, add
-the label in a reviewed change here and list the namespace in
-production-debug's allowlist. To withdraw approval, remove the label. Existing
-bindings are not removed automatically (admission only checks new requests),
-so revoke any open grant too:
+A new tenant namespace is **not** diagnosable by default. To approve one, set
+`diagnosable: true` in its request, regenerate, merge, and list the namespace
+in production-debug's allowlist. To withdraw approval, set `diagnosable:
+false` and merge; Flux removes the label within 5 minutes. **Do not remove
+the label with `kubectl label`:** Flux owns it and puts it back on its next
+run, so approval would look withdrawn and quietly return.
+
+For an urgent withdrawal before a merge can land, suspend Flux for tenants,
+remove the label, and record the suspension in the change record. Resume
+Flux once the merge is in:
 
 ```bash
+flux suspend kustomization kif-tenants
 kubectl label namespace <ns> production-debug/diagnosable-
+# ... merge the request change, then:
+flux resume kustomization kif-tenants
+```
+
+Existing bindings are not removed automatically (admission only checks new
+requests), so revoke any open grant too:
+
+```bash
 <production-debug>/scripts/grant-incident-access.sh revoke <ns>
 ```

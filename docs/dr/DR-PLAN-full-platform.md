@@ -128,6 +128,20 @@ subnet. The NFS export and host NAT rules are per subnet and need no change.
    come back (tabletop open question, T9).
 7. `15-apiserver-audit.yml` (kubeadm drops the audit flags, runbook
    "Known limit"); `10-etcd-backup.yml`.
+8. **Added 2026-11-30, not yet rehearsed:** Flux and the image-verification
+   webhook come back with etcd (ADR-011, ADR-012). Order matters:
+   - Until `cosign-system/policy-controller-webhook` is Ready, **no pod can
+     be created in a tenant namespace** (`failurePolicy: Fail`). Check it
+     before expecting tenant `web` pods. Its certificate Secret is restored
+     with etcd.
+   - Flux re-applies `main` within 5 minutes once source-controller reaches
+     github.com. If the restored etcd is older than `main`, Flux moves the
+     cluster forward to `main`. That is the intended state, but the Phase 0
+     comparison will show the difference.
+   - Before Phase 0, declare the DR as a planned maintenance window
+     ([error budget policy](../observability/error-budget-policy.md#planned-maintenance)),
+     merged before the destroy. The 2026-11-29 run wasn't declared, and it
+     spent the month's budget on its own.
 
 ### Phase 4: Vault (operator present)
 
@@ -153,6 +167,8 @@ Every check is an existing, scripted test. "Recovered" means all pass.
 | Grant reaper | `scripts/test-grant-reaper.sh kubernetes-admin@kubernetes` | all pass |
 | API audit | runbook "Verify" | grant, revoke and SA reads recorded |
 | Vault | `vault status`, `scripts/vault-kubernetes-smoke-test.sh` | unsealed; 200 / 403 |
+| GitOps | `flux get kustomizations` | all Ready at the `main` commit |
+| Tenants | `scripts/drills/tenant-onboarding.sh` for each tenant | ONBOARDED |
 | Monitoring | every target up, no unexpected alert | `VaultSealed` and burn-rate alerts resolved |
 
 ### Phase 6: close out
