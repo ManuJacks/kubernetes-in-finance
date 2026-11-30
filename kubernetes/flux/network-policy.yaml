@@ -1,0 +1,80 @@
+---
+# flux-system under the default deny (ADR-008). Each controller gets
+# exactly the paths it needs. Kubelet probes are always allowed by Cilium.
+#
+# source-controller: clones github.com over HTTPS (by name, so Cilium's DNS
+# proxy must see its lookups), talks to the API, and serves artifacts to
+# kustomize-controller on port 9090.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: source-controller
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: kif-network-policy
+spec:
+  description: "source-controller: github.com:443, the API, and artifacts to kustomize-controller."
+  endpointSelector:
+    matchLabels:
+      app: source-controller
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchName: github.com
+    - toFQDNs:
+        - matchName: github.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toEntities: ["kube-apiserver"]
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app: kustomize-controller
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+---
+# kustomize-controller: fetches artifacts from source-controller and applies
+# them through the API. Nothing else, in or out.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kustomize-controller
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: kif-network-policy
+spec:
+  description: "kustomize-controller: source-controller artifacts and the API only."
+  endpointSelector:
+    matchLabels:
+      app: kustomize-controller
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app: source-controller
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    - toEntities: ["kube-apiserver"]
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP

@@ -128,7 +128,7 @@ Decisions:
    allowed, exception 3. It changes GitHub only, and nothing on the cluster
    or the host.
 2. **Flux, source and kustomize controllers**
-   (`CHG-2026-11-30-flux-gitops`):
+   ([CHG-2026-11-30-flux-gitops](../changes/CHG-2026-11-30-flux-gitops.md)):
    allowed, exception 3. The controllers run on the workers and apply the
    tenant, admission and network-policy objects already in `main`. None of
    these are on the API path. Undone with `kubectl delete -k kubernetes/flux`;

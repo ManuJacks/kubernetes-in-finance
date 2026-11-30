@@ -33,11 +33,13 @@ reviewed request per tenant in `kubernetes/tenants/requests/`, from which
    ```
    CI runs `scripts/onboard-tenant.py --check`, so the generated files must
    match the requests. Never edit `app-*.yaml` by hand.
-3. After review, apply (the guard first):
+3. Merge. Flux applies `main` within 5 minutes, the admission guard and
+   network baseline before tenants (`kubernetes/flux/sync.yaml`). Don't
+   `kubectl apply` by hand: Flux puts the cluster back to `main`. To see it
+   land:
    ```bash
    export KUBECONFIG=~/.kube/kubernetes-in-finance.conf
-   kubectl apply -k kubernetes/admission
-   kubectl apply -k kubernetes/tenants
+   flux get kustomizations    # kif-tenants at the merge commit
    ```
 4. If the request has `vault: true`, a Vault administrator runs, with their
    own login (`vault login -method=userpass username=<admin>`):
@@ -52,7 +54,9 @@ reviewed request per tenant in `kubernetes/tenants/requests/`, from which
    Every line must PASS, ending in **ONBOARDED**.
 
 To remove a tenant, delete its request, regenerate (which removes the
-generated files), and delete the namespace after review.
+generated files), and merge. Flux then prunes the tenant's objects but
+**not its namespace** (annotation `kustomize.toolkit.fluxcd.io/prune:
+disabled`); delete the namespace by hand after review, as a separate step.
 
 ## Alerts
 

@@ -38,11 +38,11 @@ Rules:
 
 | State | Count |
 |---|---|
-| Proven | 19 |
+| Proven | 20 |
 | Tested | 6 |
 | Implemented | 2 |
 | Designed | 2 |
-| Not started | 5 |
+| Not started | 4 |
 | Boundary | 1 |
 | **Total** | **35** |
 
@@ -109,7 +109,7 @@ Rules:
 | CI validation on every change | **Proven** | [GitHub Actions](../../.github/workflows/ci.yml): lint, playbook syntax, Terraform, ShellCheck, pytest, Prometheus rule tests, secret scan, on every push and pull request | — |
 | Recorded changes with review | **Proven** | [docs/changes](../changes/): risk, backout and test plan, with a post-implementation review (e.g. [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md)) | Approval is a person in the session, not a tool gate |
 | Golden-path tenant onboarding: one request generates namespace, quota, RBAC, network policy, Vault role and alerts | **Proven** | [ADR-010](../decisions/ADR-010-golden-path-onboarding.md), applied by [CHG-2026-11-30](../changes/CHG-2026-11-30-golden-path-onboarding.md). New tenant `app-team-c` **ONBOARDED** by `scripts/drills/tenant-onboarding.sh`: Pod Security, quota, team RBAC, network containment and Vault (own path allowed, other tenant 403) ([evidence](../security/evidence/2026-11-30-golden-path-onboarding.md)); the generator is checked in CI | Team access proven by impersonation only: no team client certificates are issued yet. Applied by hand until Flux |
-| GitOps reconciliation and drift detection | **Not started** | — | Changes are applied by hand from reviewed code |
+| GitOps reconciliation and drift detection | **Proven** | [CHG-2026-11-30-flux-gitops](../changes/CHG-2026-11-30-flux-gitops.md): Flux applies admission, network policy and tenants from `main`. `scripts/drills/gitops-drift.sh` changed a quota and deleted a RoleBinding and the admission guard binding: all put back by the scheduled run in 219–239 s, without forcing a reconcile | Kubernetes objects only: Ansible, Terraform, monitoring and Vault are still applied by hand. No alert yet if a Kustomization stays failed (no notification-controller) |
 | Separation of duties enforced by tooling | **Tested** | [CHG-2026-11-30-branch-protection](../changes/CHG-2026-11-30-branch-protection.md): `main` needs a pull request and green CI in both repositories, enforced for administrators; a direct push was rejected (GH006) | One maintainer: 0 required approvals, so no second reviewer. Vault and host steps use personal credentials outside GitHub |
 
 ### Financial workload
@@ -122,15 +122,18 @@ Rules:
 
 These come from the gaps above and fit the host's memory headroom:
 
-1. Flux (source and kustomize controllers only) to apply onboarding and
-   platform changes from Git, with drift detection.
-2. Default-deny network policy for `kube-system` (phase 2 of
-   [ADR-008](../decisions/ADR-008-network-policy.md)), once Flux makes
-   backing out a revert.
+1. Default-deny network policy for `kube-system` (phase 2 of
+   [ADR-008](../decisions/ADR-008-network-policy.md)). Backing out is now a
+   revert, but it is **deferred by the
+   [error budget policy](../observability/error-budget-policy.md#decisions-made-under-this-policy)**
+   until the budget is at least Low.
+2. An alert when a Flux Kustomization stays not Ready (kube-state-metrics
+   custom resource metrics, no extra controller).
 
 Done: Cilium default deny for every namespace but `kube-system`
 ([CHG-2026-11-29](../changes/CHG-2026-11-29-network-default-deny.md));
-golden-path onboarding ([CHG-2026-11-30](../changes/CHG-2026-11-30-golden-path-onboarding.md)).
+golden-path onboarding ([CHG-2026-11-30](../changes/CHG-2026-11-30-golden-path-onboarding.md));
+Flux ([CHG-2026-11-30](../changes/CHG-2026-11-30-flux-gitops.md)).
 
 Deferred: Vault auto-unseal and the external dead man's switch
 ([CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md)), until a

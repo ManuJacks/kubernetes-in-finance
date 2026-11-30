@@ -28,8 +28,8 @@ It is a lab platform, not a production deployment; the limitations are listed
 
 **Where things stand:** the [platform assurance](docs/assurance/PLATFORM_ASSURANCE.md)
 table gives every capability a state (Designed, Implemented, Tested or
-Proven) and links its evidence. As of 2026-11-30: 19 proven, 6 tested,
-2 implemented, 2 designed, 5 not started, and one documented boundary.
+Proven) and links its evidence. As of 2026-11-30: 20 proven, 6 tested,
+2 implemented, 2 designed, 4 not started, and one documented boundary.
 
 ### Evidence
 
@@ -195,8 +195,10 @@ regulatory compliance.
 - **`kube-system` has no network policy yet.** Every other namespace is
   default deny ([ADR-008](docs/decisions/ADR-008-network-policy.md)); the
   platform namespace and host traffic are a later phase.
-- **No GitOps yet.** Changes are reviewed in pull requests and change
-  records, then applied by hand.
+- **GitOps covers the Kubernetes objects only.** Flux applies admission,
+  network policy and tenants from `main` and puts back hand edits
+  ([CHG-2026-11-30](docs/changes/CHG-2026-11-30-flux-gitops.md)). Ansible,
+  Terraform, monitoring and Vault are still applied by the operator.
 - **Vault is single-node and needs a person to unseal it** after any restart.
   Auto-unseal is planned but deferred: it needs a cloud KMS account
   ([CHG-2026-11-29](docs/changes/CHG-2026-11-29-vault-auto-unseal.md)).
