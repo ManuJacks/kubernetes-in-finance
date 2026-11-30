@@ -27,8 +27,8 @@ It is a lab platform, not a production deployment; the limitations are listed
 
 **Where things stand:** the [platform assurance](docs/assurance/PLATFORM_ASSURANCE.md)
 table gives every capability a state (Designed, Implemented, Tested or
-Proven) and links its evidence. As of 2026-11-29: 15 proven, 6 tested,
-2 implemented, 3 designed, 6 not started, and one documented boundary.
+Proven) and links its evidence. As of 2026-11-29: 16 proven, 6 tested,
+2 implemented, 2 designed, 6 not started, and one documented boundary.
 
 ### Evidence
 
@@ -104,7 +104,7 @@ See the [Platform Architecture Overview](docs/architecture/overview.md).
 | CI orchestration | [ADR-005: GitHub Actions](docs/decisions/ADR-005-github-actions-orchestration.md) |
 | Alerting | [ADR-006: Alerting policy](docs/decisions/ADR-006-alerting-policy.md) |
 | Secrets management | [ADR-007: External Vault](docs/decisions/ADR-007-external-vault-secrets-management.md) |
-| Network policy | [ADR-008: Default deny with Cilium](docs/decisions/ADR-008-network-policy.md) (proposed) |
+| Network policy | [ADR-008: Default deny with Cilium](docs/decisions/ADR-008-network-policy.md) (accepted) |
 
 ## Engineering Standards and Governance
 
@@ -190,8 +190,9 @@ regulatory compliance.
   ([problem record](docs/problems/PRB-2026-11-22-hypervisor-single-point-of-failure.md)).
 - **Memory is the main constraint.** The host has about 2 GiB free, which
   rules out in-cluster monitoring and heavier add-ons for now.
-- **No network policy yet.** Pod-to-pod traffic is not restricted; this is
-  the largest open security gap.
+- **`kube-system` has no network policy yet.** Every other namespace is
+  default deny ([ADR-008](docs/decisions/ADR-008-network-policy.md)); the
+  platform namespace and host traffic are a later phase.
 - **No GitOps yet.** Changes are reviewed in pull requests and change
   records, then applied by hand.
 - **Vault is single-node and needs a person to unseal it** after any restart.

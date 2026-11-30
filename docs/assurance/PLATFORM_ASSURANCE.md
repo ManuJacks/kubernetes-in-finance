@@ -38,10 +38,10 @@ Rules:
 
 | State | Count |
 |---|---|
-| Proven | 15 |
+| Proven | 16 |
 | Tested | 6 |
 | Implemented | 2 |
-| Designed | 3 |
+| Designed | 2 |
 | Not started | 6 |
 | Boundary | 1 |
 | **Total** | **33** |
@@ -65,7 +65,7 @@ Rules:
 |---|---|---|---|
 | Cilium 1.20.4 with kube-proxy replacement; cross-node pod traffic | **Tested** | [Acceptance criteria section 3](../testing/acceptance-criteria.md#3-kubernetes-networking); recovered without re-installation in the DR | No recorded Cilium agent failure test |
 | Service routing and in-cluster DNS | **Tested** (partial) | The Vault smoke test resolves `vault.kif.io` and reaches Vault from a pod ([evidence](../security/evidence/2026-11-27-vault-tokenreview-credential.md)) | ClusterIP routing and cross-namespace DNS not yet tested ([roadmap](../architecture/roadmap.md)) |
-| Default-deny network policy | **Designed** | [ADR-008](../decisions/ADR-008-network-policy.md); policies in `kubernetes/network-policy/` and each tenant, constructs validated in a throwaway namespace; [CHG-2026-11-29](../changes/CHG-2026-11-29-network-default-deny.md) awaiting approval | **Largest security gap until applied**: the 2026-11-29 drill showed a compromised tenant pod reaching all 7 paths that should be closed. `kube-system` is a later phase |
+| Default-deny network policy | **Proven** | [ADR-008](../decisions/ADR-008-network-policy.md), applied by [CHG-2026-11-29](../changes/CHG-2026-11-29-network-default-deny.md). The compromised-workload drill went from 7 of 7 paths open to **CONTAINED**, with a Hubble drop for each ([evidence](../security/evidence/2026-11-29-network-default-deny.md)); the reaper, Vault smoke test and production-debug's 27 admission cases still pass | `kube-system` is open (phase 2); host traffic is not filtered; no L7 rules |
 | Hubble flow visibility | **Implemented** | `hubble-relay` and `hubble-ui` run in `kube-system` | No recorded use as evidence |
 
 ### Security and identity
