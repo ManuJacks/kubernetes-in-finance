@@ -68,9 +68,13 @@ validation evidence and known limitations are documented.
 - [x] Pod-to-pod connectivity works across nodes in both directions.
 - [ ] Kubernetes Services route traffic correctly.
 - [ ] DNS resolution works across workloads.
-- [ ] Default-deny network policies are enforced.
+- [x] Default-deny network policies are enforced.
+      _Evidence: [default-deny evidence](../security/evidence/2026-11-29-network-default-deny.md);
+      every namespace but `kube-system` (phase 2)._
 - [ ] Network failures and Cilium agent restarts are tested.
-- [ ] Hubble provides observable network flow information.
+- [x] Hubble provides observable network flow information.
+      _Evidence: a drop per blocked path in the default-deny evidence; used
+      to diagnose the webhook egress in [CHG-2026-11-30](../changes/CHG-2026-11-30-image-verification.md#found-during-the-change)._
 
 **Evidence and procedures:**
 
@@ -84,15 +88,22 @@ validation evidence and known limitations are documented.
   systemd service and timer. Reboot validation passed: the
   exemption remained first in POSTROUTING and the timer
   successfully executed the reconciliation service.
-- Kubernetes Service routing, DNS, NetworkPolicy enforcement,
-  Hubble flow visibility and failure recovery remain untested.
+- A dedicated Service routing test, cross-namespace DNS and Cilium
+  failure recovery remain untested (Service routing and DNS within a
+  namespace are exercised by every tenant drill).
 - Multipass zones share one physical host and do not provide
   independent physical failure domains.
 
 ## 4. Identity and Access Security
 
-- [ ] Kubernetes RBAC follows least-privilege principles.
-- [ ] Administrative and workload identities are separated.
+- [x] Kubernetes RBAC follows least-privilege principles.
+      _Evidence: `scripts/drills/tenant-onboarding.sh` impersonates each team
+      (allowed in its namespace; denied elsewhere and for RBAC, quotas,
+      policy) ([onboarding evidence](../security/evidence/2026-11-30-golden-path-onboarding.md))._
+- [x] Administrative and workload identities are separated.
+      _Evidence: workloads run as per-tenant service account `app` with no
+      token mounted by default; each Vault role is bound to one service account
+      ([ADR-010](../decisions/ADR-010-golden-path-onboarding.md))._
 - [x] Privileged operations are auditable.
       _Evidence: [API audit evidence](../security/evidence/2026-11-27-apiserver-audit.md)._
 - [x] Secrets are not stored in source control.
@@ -106,11 +117,23 @@ validation evidence and known limitations are documented.
 
 ## 5. Software Supply-Chain Security
 
-- [ ] Container images are vulnerability-scanned.
-- [ ] Image provenance and origin can be established.
+- [x] Container images are vulnerability-scanned.
+      _Evidence: CI job `Image supply chain` fails on fixed HIGH/CRITICAL
+      vulnerabilities; negative test in [CHG-2026-11-30](../changes/CHG-2026-11-30-image-verification.md).
+      Tenant images only; platform images are not scanned._
+- [x] Image provenance and origin can be established.
+      _Evidence: keyless signatures verified at admission and in CI
+      (`scripts/drills/image-verification.sh` VERIFIED). Warn mode: unsigned
+      images are flagged, not yet blocked._
 - [ ] Software bills of materials are generated.
-- [ ] Production changes require documented review.
-- [ ] Deployment artifacts are traceable to source commits.
+- [x] Production changes require documented review.
+      _Evidence: `main` requires a pull request and passing CI, for
+      administrators too ([CHG-2026-11-30](../changes/CHG-2026-11-30-branch-protection.md));
+      Flux applies only `main`. One maintainer, so no second reviewer._
+- [x] Deployment artifacts are traceable to source commits.
+      _Evidence: each Flux Kustomization records the `main` commit it applied
+      (`lastAppliedRevision`); tenant images are pinned by digest. Kubernetes
+      objects only: host and VM changes are not._
 - [ ] Rollback procedures are documented and tested.
 
 ## 6. Auditability and Change Governance
@@ -121,7 +144,10 @@ validation evidence and known limitations are documented.
       _Evidence: grant and revoke attributed to the acting user in the
       [API audit evidence](../security/evidence/2026-11-27-apiserver-audit.md)._
 - [ ] Infrastructure changes are traceable to Git commits.
-- [ ] Production changes have documented authorization.
+- [x] Production changes have documented authorization.
+      _Evidence: a change record per change, with its approval
+      ([change records](../changes/)); since 2026-11-30 each also states the
+      error budget at approval._
 - [ ] Logs are centrally collected.
 - [ ] Log retention and access controls are documented.
 - [ ] Incident timelines can be reconstructed from available evidence.

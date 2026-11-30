@@ -87,4 +87,6 @@ workloads.
 Ansible must not silently replace Kubernetes declarative workload
 management.
 
-Flux CD will manage Kubernetes desired state after cluster bootstrap.
+Flux CD manages Kubernetes desired state after cluster bootstrap: since
+2026-11-30 for admission, network policy, tenants and image verification
+([ADR-011](ADR-011-gitops-flux.md)).

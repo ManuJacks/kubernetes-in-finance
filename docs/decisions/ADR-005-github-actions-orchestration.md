@@ -145,3 +145,11 @@ And in all cases:
 - Deployment remains a manual, reviewed step; traceability relies on pull
   requests and commit history rather than workflow runs.
 
+## Note (2026-11-30): Kubernetes objects are delivered by Flux
+
+Flux pulls `main` and applies the Kubernetes objects
+([ADR-011](ADR-011-gitops-flux.md)). That needs no runner and no deployment
+credential, so it doesn't change this amendment: GitHub Actions still only
+validates, and the deferred self-hosted runner is still the only way
+Terraform and Ansible could be automated. Branch protection on `main` now
+requires the CI checks before merge, so validation gates what Flux applies.

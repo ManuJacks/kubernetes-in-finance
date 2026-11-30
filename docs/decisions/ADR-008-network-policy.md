@@ -3,7 +3,10 @@
 - **Status:** Accepted 2026-11-29. Applied by
   [CHG-2026-11-29-network-default-deny](../changes/CHG-2026-11-29-network-default-deny.md);
   the drill reports CONTAINED
-- **Scope:** every namespace except `kube-system` (a later phase)
+- **Scope:** every namespace except `kube-system` (phase 2, deferred until
+  the error budget is at least Low: [policy](../observability/error-budget-policy.md#decisions-made-under-this-policy))
+- **Applied by Flux** since 2026-11-30 (ADR-011), and new namespaces since
+  then (`flux-system`, `cosign-system`) carry their own policies
 - **Date:** 2026-11-29
 
 ## Context

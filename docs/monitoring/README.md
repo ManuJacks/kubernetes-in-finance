@@ -34,12 +34,12 @@ Grafana dashboard shows the same table with live values.
 | 4 | Control-plane failover RTO | LB 30 s; control-plane node 60 s | Game-day drills | Demonstrated 2026-11-21 (3.6 s, 5.3 s, no full outage) |
 | 5 | Workload recovery | ≤ 6 min | Monthly node-loss drill: worker powered off, time until a 2-replica Deployment is back to full capacity ([runbook](../runbooks/workload-recovery-drill.md)) | **Drill ready, first run pending**; ticket if a run misses 6 min or the node-loss page does not fire |
 | 6 | Control-plane node replacement | ≤ 30 min | — | **Defined, unmeasured** |
-| 7 | Full cluster restore RTO | ≤ 2 h | — | **Defined, unmeasured** (isolated restore only) |
+| 7 | Full cluster restore RTO | ≤ 2 h | Full-platform DR rehearsal ([DR plan, results](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29)) | **Demonstrated 2026-11-29:** API back 50 min, Vault 60 min after the destroy |
 | 8 | API availability SLO | 99% of awake time over 30 days ([policy](../observability/error-budget-policy.md)) | `/readyz` through the VIP every 10 s; sleep, a 5-minute resume grace and declared maintenance not counted | Live; burn-rate alerts; budget exhausted 2026-11-30 (freeze) |
 | 9 | Mean time to detect (full API outage) | ≤ 5 min | `promtool` test: fast-burn alert firing within 5 min of outage start | Tested in CI; delivery to ntfy verified (~35 s) |
 
-KPIs 5–7 are listed so they are not mistaken for achieved ones. Each becomes
-"demonstrated" only after a timed drill.
+KPIs 5 and 6 are listed so they are not mistaken for achieved ones. Each becomes
+"demonstrated" only after a timed drill (KPI 7 was, in the 2026-11-29 DR).
 
 MTTD is the time to a firing alert. Time to a phone notification adds
 Alertmanager `group_wait` (30 s) and ntfy delivery.
@@ -102,6 +102,8 @@ been timed; an objective without evidence would be a guess.
   switch (for example healthchecks.io), not yet configured.
 - **The 30-day SLO window began when monitoring was deployed** (2026-11-21).
   Until 30 days of data exist, the "30 d" figures cover a shorter period.
+  The awake-time SLI was backfilled from then to 2026-11-30 04:37Z with the
+  same rule ([CHG-2026-11-30](../changes/CHG-2026-11-30-realistic-error-budget.md)).
 - **Single probe location.** The probe runs on the same host as the VMs, so it
   cannot distinguish a host network problem from a platform outage.
 - **Host monitoring stops if the host does.** This is deliberate (see below)

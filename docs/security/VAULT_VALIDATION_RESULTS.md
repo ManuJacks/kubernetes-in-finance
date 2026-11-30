@@ -38,3 +38,7 @@ scripts/vault-kubernetes-smoke-test.sh
 The test reports only token TTL/policies and application/database HTTP status
 codes. It expects application access to return `200` and database access to
 return `403`. Temporary Kubernetes resources are removed automatically.
+For a tenant, `scripts/drills/tenant-onboarding.sh` runs the same test as the
+tenant's `app` service account and expects `404` (allowed, empty) and `403`.
+Since 2026-11-30 the test pod uses signed Chainguard curl, pinned by digest,
+instead of the production-debug image (ADR-012).

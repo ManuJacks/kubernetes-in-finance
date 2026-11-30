@@ -13,7 +13,7 @@ Written with the production-debug Change template
 | Risk | **Moderate.** Flux takes over objects that are already live, with prune enabled. A wrong path or an empty directory on `main` would prune live policy. Mitigated: the first apply is of `main`, which is what is already running (`dc28252`); tenant namespaces are never pruned; the guard and the baseline are applied before tenants |
 | Error budget at approval | **Exhausted**, −21.5 min, 77.7 counted hours. Allowed under freeze exception 3: the controllers run on the workers and manage nothing on the API path. Backout is one command |
 | Pull request | [#26](https://github.com/ManuJacks/kubernetes-in-finance/pull/26) |
-| Status | **Implemented 2026-11-30 04:46:13Z**, at the platform owner's request. `kif-flux` stays not Ready until this pull request merges, because `kubernetes/flux` is not on `main` yet |
+| Status | **Implemented 2026-11-30 04:46:13Z**, at the platform owner's request. `kif-flux` was not Ready until this pull request merged (`kubernetes/flux` was not on `main`); Ready at `cdaab74` since 05:27:45Z |
 
 ## Verification and evidence
 

@@ -1,11 +1,11 @@
 # ADR-006: Alerting policy: what pages, what raises a ticket
 
-- **Status:** Proposed (for review)
+- **Status:** Accepted 2026-11-30 by the platform owner (proposed 2026-11-22; in use since, its inventory enforced by `tests/test_monitoring.py`)
 - **Date:** 2026-11-22
 
 ## Context
 
-The platform has 35 alerts (9 pages) across the API SLO, etcd backups, recovery drills,
+The platform has 41 alerts (11 pages; count on 2026-11-30, inventory below) across the API SLO, etcd backups, recovery drills,
 the alerting pipeline, node resources and (since kube-state-metrics) workload
 state. They reach one person through ntfy: `page` at urgent priority,
 repeating every 4 hours; `ticket` at default priority, repeating daily.
