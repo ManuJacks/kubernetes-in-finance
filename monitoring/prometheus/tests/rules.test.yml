@@ -25,15 +25,15 @@ tests:
               job: api-vip
               instance: vip
             exp_annotations:
-              summary: API availability error budget burning at more than 14.4x (2% of the 30-day budget per hour).
+              summary: 'API availability error budget burning fast: 2% of the 30-day budget in 1 hour.'
               runbook: docs/gameday/2026-11-21-api-availability.md
       - eval_time: 70m
         alertname: ApiAvailabilityProbeAbsent
         exp_alerts: []
 
   # MTTD KPI (<= 5 minutes): a full outage starting at 60m must be firing
-  # (not just pending) by 65m. The 2-minute "for" plus the 5m window and
-  # evaluation interval leave about 1.5 minutes of margin.
+  # (not just pending) by 65m. The 1 h window crosses 5.6% after about 3.4
+  # minutes of failures, then the 1-minute "for".
   - interval: 10s
     input_series:
       - series: 'probe_success{job="api-vip", instance="vip"}'
@@ -47,7 +47,7 @@ tests:
               job: api-vip
               instance: vip
             exp_annotations:
-              summary: API availability error budget burning at more than 14.4x (2% of the 30-day budget per hour).
+              summary: 'API availability error budget burning fast: 2% of the 30-day budget in 1 hour.'
               runbook: docs/gameday/2026-11-21-api-availability.md
 
   # A 4-second blip (like a load-balancer failover) must not page.
@@ -586,12 +586,13 @@ tests:
         alertname: ApiAvailabilityFastBurn
         exp_alerts: []
 
-  # A steady 1% error rate (the 6 h window needs 3 h of data): slow burn (6x) pages and the 3-day erosion ticket
-  # fires, but it is below the 14.4x fast-burn threshold.
+  # A steady 3% error rate (the 6 h window needs 3 h of data): slow burn
+  # (2.33%) pages and the 3-day erosion ticket fires, but it is below the
+  # 5.6% fast-burn threshold. Under a day of data, so no exhaustion ticket.
   - interval: 10s
     input_series:
       - series: 'probe_success{job="api-vip", instance="vip"}'
-        values: '0.99x1300'
+        values: '0.97x1300'
     alert_rule_test:
       - eval_time: 3h30m
         alertname: ApiAvailabilitySlowBurn
@@ -601,7 +602,7 @@ tests:
               job: api-vip
               instance: vip
             exp_annotations:
-              summary: API availability error budget burning at more than 6x (5% of the 30-day budget in 6 hours).
+              summary: 'API availability error budget burning: 5% of the 30-day budget in 6 hours.'
               runbook: docs/gameday/2026-11-21-api-availability.md
       - eval_time: 3h30m
         alertname: ApiAvailabilityBudgetErosion
@@ -616,6 +617,85 @@ tests:
       - eval_time: 3h30m
         alertname: ApiAvailabilityFastBurn
         exp_alerts: []
+      - eval_time: 3h30m
+        alertname: ApiAvailabilityBudgetExhausted
+        exp_alerts: []
+
+  # A steady 2% error rate for 26 hours spends the budget (remaining -1)
+  # with more than a day of counted time: the freeze ticket fires.
+  - interval: 10s
+    input_series:
+      - series: 'probe_success{job="api-vip", instance="vip"}'
+        values: '0.98x9400'
+    alert_rule_test:
+      - eval_time: 26h
+        alertname: ApiAvailabilityBudgetExhausted
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: api-vip
+              instance: vip
+            exp_annotations:
+              summary: The 30-day API error budget is spent; the error budget policy's freeze applies.
+              runbook: docs/observability/error-budget-policy.md
+
+  # Resume grace: the host slept 2 h and the first probe after waking failed
+  # (as on every wake, 2026-11-21 to 2026-11-30). It spends no budget.
+  - interval: 10s
+    input_series:
+      - series: 'probe_success{job="api-vip", instance="vip"}'
+        values: '1x360 _x720 0 1x60'
+    promql_expr_test:
+      - expr: slo:api_availability:error_budget_remaining_ratio
+        eval_time: 190m
+        exp_samples:
+          - labels: 'slo:api_availability:error_budget_remaining_ratio{instance="vip", job="api-vip"}'
+            value: 1
+
+  # A real outage that starts at resume still counts once the grace ends:
+  # 20 minutes of failures after waking: the last 15.5 are counted.
+  - interval: 10s
+    input_series:
+      - series: 'probe_success{job="api-vip", instance="vip"}'
+        values: '1x360 _x720 0x120 1x240'
+    promql_expr_test:
+      - expr: slo:api_availability:error_budget_remaining_ratio < 1
+        eval_time: 240m
+        exp_samples:
+          - labels: 'slo:api_availability:error_budget_remaining_ratio{instance="vip", job="api-vip"}'
+            value: -13.370370370370377
+
+  # Declared maintenance: a 30-minute outage inside a window spends nothing
+  # and pages nothing.
+  - interval: 10s
+    input_series:
+      - series: 'probe_success{job="api-vip", instance="vip"}'
+        values: '1x360 0x180 1x360'
+      - series: 'kif:planned_maintenance:active'
+        values: '_x350 1x200 _x350'
+    alert_rule_test:
+      - eval_time: 1h40m
+        alertname: ApiAvailabilityFastBurn
+        exp_alerts: []
+    promql_expr_test:
+      - expr: slo:api_availability:error_budget_remaining_ratio
+        eval_time: 2h
+        exp_samples:
+          - labels: 'slo:api_availability:error_budget_remaining_ratio{instance="vip", job="api-vip"}'
+            value: 1
+
+  # The budget in minutes: 65 minutes of probes (less the 5-minute start
+  # grace) with no failures leaves 1% of it: 60.5 min counted, 0.615 min.
+  - interval: 10s
+    input_series:
+      - series: 'probe_success{job="api-vip", instance="vip"}'
+        values: '1x400'
+    promql_expr_test:
+      - expr: slo:api_availability:error_budget_remaining_minutes
+        eval_time: 65m
+        exp_samples:
+          - labels: 'slo:api_availability:error_budget_remaining_minutes{instance="vip", job="api-vip"}'
+            value: 0.6149999999999999
 
   # Node resources: CPU at 90% (warning) and 97% (warning and critical),
   # memory at 97% (critical), root disk 85% full (filling).

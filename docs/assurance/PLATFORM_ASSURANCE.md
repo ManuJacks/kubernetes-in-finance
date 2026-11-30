@@ -8,7 +8,7 @@ The aim is to keep configuration from being mistaken for capability. A
 capability that exists in code but has never been exercised is recorded
 as *Implemented*, not as done.
 
-Last reviewed: 2026-11-29, after the [full-platform DR](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29).
+Last reviewed: 2026-11-30, after the [error budget policy](../observability/error-budget-policy.md) was adopted.
 
 ## States
 
@@ -38,13 +38,13 @@ Rules:
 
 | State | Count |
 |---|---|
-| Proven | 18 |
+| Proven | 19 |
 | Tested | 5 |
 | Implemented | 2 |
 | Designed | 2 |
 | Not started | 6 |
 | Boundary | 1 |
-| **Total** | **34** |
+| **Total** | **35** |
 
 ## Capabilities
 
@@ -85,7 +85,8 @@ Rules:
 
 | Capability | State | Evidence | Gap |
 |---|---|---|---|
-| API availability SLO (99.9%) with burn-rate alerts | **Proven** | [Alert review 2026-11-22](../monitoring/alert-reviews/2026-11-22.md): real firings reviewed, leading to [CHG-2026-11-22](../changes/CHG-2026-11-22-burn-rate-data-guard.md) | — |
+| API availability SLO (99% of awake time) with burn-rate alerts | **Proven** | [Alert review 2026-11-22](../monitoring/alert-reviews/2026-11-22.md): real firings reviewed, leading to [CHG-2026-11-22](../changes/CHG-2026-11-22-burn-rate-data-guard.md); re-based on measured awake time in [CHG-2026-11-30](../changes/CHG-2026-11-30-realistic-error-budget.md) | Measures the API only; tenant workloads have no SLO |
+| Error budget policy that changes decisions | **Proven** | [Policy](../observability/error-budget-policy.md#decisions-made-under-this-policy): budget exhausted 2026-11-30 (−21.5 min, DR undeclared); freeze applied, kube-system phase 2 and drills deferred, image verification started in warn mode | One owner decides and approves; the freeze is self-enforced |
 | Workload health (kube-state-metrics) | **Proven** | [Alert review 2026-11-22](../monitoring/alert-reviews/2026-11-22.md): `KubeDeploymentReplicasUnavailable` fired on a real deployment | — |
 | Backup RPO and drill monitoring | **Tested** | `promtool` rule tests in CI; [monitoring KPIs](../monitoring/README.md) | The RPO alert itself has not fired on a real stale backup |
 | Alert delivery (Alertmanager to ntfy) | **Tested** | End-to-end injection test ([monitoring](../monitoring/README.md)) | ntfy is best-effort, with no escalation |

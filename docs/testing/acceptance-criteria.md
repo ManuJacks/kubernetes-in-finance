@@ -145,7 +145,8 @@ validation evidence and known limitations are documented.
       with `promtool test rules` in CI ([monitoring](../monitoring/README.md))._
 - [x] API endpoint availability is monitored.
       _Evidence: `/readyz` through the VIP every 10 s with TLS verification;
-      99.9% / 30-day SLO ([monitoring](../monitoring/README.md))._
+      99% of awake time / 30-day SLO with an
+      [error budget policy](../observability/error-budget-policy.md)._
 - [ ] Cilium network health is observable.
 - [x] Alert delivery is tested.
       _Evidence: Alertmanager routes to ntfy; end-to-end injection test in

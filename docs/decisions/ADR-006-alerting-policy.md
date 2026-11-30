@@ -108,6 +108,7 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `ApiAvailabilityFastBurn` | page | Users affected: 2% of the 30-day budget per hour |
 | `ApiAvailabilitySlowBurn` | page | Users affected: 5% of the budget in 6 hours |
 | `ApiAvailabilityBudgetErosion` | ticket | Slow erosion over 3 days; no immediate harm |
+| `ApiAvailabilityBudgetExhausted` | ticket | A decision, not an emergency: the [error budget policy](../observability/error-budget-policy.md)'s freeze applies |
 | `ApiAvailabilityProbeAbsent` | ticket | Monitoring blind spot |
 | `EtcdBackupRPOAtRisk` | page | Data-loss objective already breached |
 | `EtcdBackupMissing` | page | No restore possible |

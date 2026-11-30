@@ -19,7 +19,7 @@
     {
       "id": 1,
       "type": "row",
-      "title": "API availability SLO: 99.9% of /readyz probes through the VIP succeed over 30 days",
+      "title": "API availability SLO: 99% of awake time, /readyz through the VIP answers (30 days)",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -159,7 +159,7 @@
       "id": 4,
       "type": "stat",
       "title": "Burn rate (1 h)",
-      "description": "1.0 = consuming budget exactly at the SLO rate. Fast-burn alert at 14.4.",
+      "description": "1.0 = consuming budget exactly at the SLO rate. Fast-burn alert at 5.6 (2% of the awake-time budget in 1 h).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -173,7 +173,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(sli:api_availability:error_ratio_rate1h) / 0.001",
+          "expr": "max(sli:api_availability:error_ratio_rate1h) / 0.01",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -194,11 +194,11 @@
               },
               {
                 "color": "orange",
-                "value": 6
+                "value": 2.33
               },
               {
                 "color": "red",
-                "value": 14.4
+                "value": 5.6
               }
             ]
           }
@@ -222,7 +222,7 @@
       "id": 5,
       "type": "stat",
       "title": "Burn rate (6 h)",
-      "description": "Slow-burn alert at 6.",
+      "description": "Slow-burn alert at 2.33 (5% of the awake-time budget in 6 h).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -236,7 +236,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(sli:api_availability:error_ratio_rate6h) / 0.001",
+          "expr": "max(sli:api_availability:error_ratio_rate6h) / 0.01",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -261,7 +261,7 @@
               },
               {
                 "color": "red",
-                "value": 6
+                "value": 2.33
               }
             ]
           }

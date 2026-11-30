@@ -35,7 +35,7 @@ Grafana dashboard shows the same table with live values.
 | 5 | Workload recovery | ≤ 6 min | Monthly node-loss drill: worker powered off, time until a 2-replica Deployment is back to full capacity ([runbook](../runbooks/workload-recovery-drill.md)) | **Drill ready, first run pending**; ticket if a run misses 6 min or the node-loss page does not fire |
 | 6 | Control-plane node replacement | ≤ 30 min | — | **Defined, unmeasured** |
 | 7 | Full cluster restore RTO | ≤ 2 h | — | **Defined, unmeasured** (isolated restore only) |
-| 8 | API availability SLO | 99.9% over 30 days | `/readyz` through the VIP every 10 s | Live; burn-rate alerts |
+| 8 | API availability SLO | 99% of awake time over 30 days ([policy](../observability/error-budget-policy.md)) | `/readyz` through the VIP every 10 s; sleep, a 5-minute resume grace and declared maintenance not counted | Live; burn-rate alerts; budget exhausted 2026-11-30 (freeze) |
 | 9 | Mean time to detect (full API outage) | ≤ 5 min | `promtool` test: fast-burn alert firing within 5 min of outage start | Tested in CI; delivery to ntfy verified (~35 s) |
 
 KPIs 5–7 are listed so they are not mistaken for achieved ones. Each becomes
@@ -48,7 +48,7 @@ Alertmanager `group_wait` (30 s) and ntfy delivery.
 
 | Objective | Measurement | Alerting |
 |---|---|---|
-| **API availability SLO**: 99.9% over 30 days | `/readyz` probed through the VIP every 10 s, with TLS verified against the cluster CA | Multi-window burn rate: 14.4x (1 h and 5 m) and 6x (6 h and 30 m) page; 1x (3 d and 6 h) raises a ticket |
+| **API availability SLO**: 99% of awake time over 30 days, about 168 minutes of budget ([error budget policy](../observability/error-budget-policy.md)) | `/readyz` probed through the VIP every 10 s, with TLS verified against the cluster CA. Time asleep, the first 5 minutes after a resume, and declared maintenance are not counted | Burn rates on 280 awake hours: 2% of the budget in 1 h (1 h and 5 m) and 5% in 6 h (6 h and 30 m) page; 3-day erosion and an exhausted budget raise tickets |
 | **RPO**: at most 1 h of etcd data loss | Age of the newest snapshot in the NFS backup store (`/srv/k8s-etcd-backups`), using file modification time | Page at 90 min; page if the store is empty; ticket if the collector stops reporting |
 | **Backup success** | Per-node status file written by every backup attempt | Ticket if a node's last attempt failed, or it has not attempted for 2 h |
 | **RTO evidence** | `scripts/drills/etcd-restore-drill.sh`: timed isolated restore of the newest snapshot, weekly | Ticket if the last drill failed or none ran in 8 days |

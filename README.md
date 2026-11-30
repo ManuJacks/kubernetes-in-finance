@@ -15,7 +15,8 @@ assumption:
 
 - **Break it on purpose and measure.** Failover times come from game-day
   experiments, not vendor claims.
-- **Set objectives from measurements.** A 99.9% API availability SLO, a
+- **Set objectives from measurements.** A 99% API availability SLO on the
+  hours the host is awake, with an [error budget policy](docs/observability/error-budget-policy.md) that freezes changes when it is spent, a
   1-hour RPO and recovery-time targets, monitored continuously or proven by drills.
   Targets not yet demonstrated are labelled as such.
 - **Fix causes, in code.** Real incidents are written up with their root
@@ -27,7 +28,7 @@ It is a lab platform, not a production deployment; the limitations are listed
 
 **Where things stand:** the [platform assurance](docs/assurance/PLATFORM_ASSURANCE.md)
 table gives every capability a state (Designed, Implemented, Tested or
-Proven) and links its evidence. As of 2026-11-29: 18 proven, 5 tested,
+Proven) and links its evidence. As of 2026-11-30: 19 proven, 5 tested,
 2 implemented, 2 designed, 6 not started, and one documented boundary.
 
 ### Evidence
