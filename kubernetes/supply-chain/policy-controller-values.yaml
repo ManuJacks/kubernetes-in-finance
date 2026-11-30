@@ -10,11 +10,10 @@ webhook:
     limits:
       cpu: 300m
       memory: 192Mi
-  # Images that no ClusterImagePolicy matches. "warn" while the error budget
-  # policy requires new admission controls to start in warn mode; "deny" when
-  # enforcement is switched on (CHG-2026-11-30-image-verification).
+  # Images that no ClusterImagePolicy matches: refused, like unsigned ones
+  # (enforce since 2026-11-30, CHG-2026-11-30-image-verification stage 3).
   configData:
-    no-match-policy: warn
+    no-match-policy: deny
   podDisruptionBudget:
     enabled: false
   namespaceSelector:

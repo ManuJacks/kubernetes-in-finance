@@ -1,8 +1,8 @@
 # ADR-012: Tenant namespaces run only signed images, pinned by digest
 
-- **Status:** Accepted 2026-11-30. Applied in **warn** mode by
-  [CHG-2026-11-30-image-verification](../changes/CHG-2026-11-30-image-verification.md);
-  enforce follows once tenants run with no warnings
+- **Status:** Accepted 2026-11-30. Applied by
+  [CHG-2026-11-30-image-verification](../changes/CHG-2026-11-30-image-verification.md):
+  warn mode from 05:00Z, **enforce** from 12:46Z after a clean warn period
   ([error budget policy](../observability/error-budget-policy.md#during-a-freeze-exhausted))
 - **Scope:** namespaces labelled `policy.sigstore.dev/include: "true"`:
   every `app-*` tenant (ADR-010)
@@ -31,8 +31,8 @@ images the platform runs.
     Rekor. No signing keys exist anywhere to lose or rotate.
 - **Tags are resolved to digests at admission**, and the digest is what is
   verified, so a moved tag can't swap the image under a running policy.
-- **Images no policy matches**: `no-match-policy` is `warn` now and `deny`
-  under enforcement.
+- **Images no policy matches** are refused (`no-match-policy: deny`), like
+  unsigned ones.
 - **Network:** the webhook may reach only the API, the trusted registries
   (cgr.dev and its one blob bucket, ghcr.io), Docker Hub for lookups, and
   Sigstore's TUF CDN and Rekor. Any other registry is unreachable, so its

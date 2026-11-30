@@ -138,6 +138,9 @@ Decisions:
    allowed, exceptions 2 and 3. It applies only in tenant namespaces that
    opt in, and is off the API path. Because of the freeze it starts in
    **warn** mode and is switched to enforce only after the drill passes.
+   *Outcome:* warn from 05:00Z; switched to enforce at 12:46Z after 7.5
+   hours with no warning for any tenant pod (budget still Exhausted;
+   exception 2).
 4. **Deferred until the budget is at least Low:** kube-system default deny
    (phase 2; cluster-wide and invisible to this SLO), and any planned DR or
    game day. The next exercise that takes the API down must be declared as
