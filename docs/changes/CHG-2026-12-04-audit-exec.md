@@ -11,7 +11,7 @@ Written with the production-debug Change template
 | Configuration items | `/etc/kubernetes/audit/policy.yaml` on `tf-ha-control1..3` |
 | Implemented by | Ansible `15-apiserver-audit.yml`, role `apiserver-audit` (unchanged); the policy checksum annotation makes each API server restart once |
 | Risk | Moderate, as CHG-2026-11-27: each API server restarts once, one node at a time, stop on first failure. Volume grows by the operator identity's requests during incident sessions and by exec sessions |
-| Status | **Proposed; not applied.** Policy validated against kube-apiserver v1.36.6 |
+| Status | **Implemented 2026-12-04 19:42–19:45 UTC** (approved by the operator in session) |
 
 ## Justification
 
@@ -54,3 +54,13 @@ Found on 2026-12-04 while testing production-debug incident sessions on the lab:
 ## Backout plan
 
 Revert the policy and re-run the playbook, as CHG-2026-11-27.
+
+## Post-implementation review
+
+| Question | Answer |
+|---|---|
+| Preconditions met? | Yes. All three `/readyz` 200; etcd backup 37 minutes old (`etcd-backup.service` success, 19:04 UTC); policy valid for v1.36.6; check-mode run clean |
+| Implemented as planned? | Yes. Three nodes in turn, `failed=0`, two changes each (policy, manifest annotation) |
+| Success check met? | Yes. A WebSocket `kubectl exec` at 19:45:14 UTC was recorded as `get` on `pods/exec` (user, namespace, pod, 101) |
+| Unplanned impact? | `tf-ha-control3` reported NotReady for about 30 s while its own API server restarted (its kubelet talks to the local API server); Ready again at 19:45:27. Same behaviour as CHG-2026-11-27 |
+
