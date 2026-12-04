@@ -26,3 +26,8 @@ state = "/run/containerd"
 
 [plugins."io.containerd.cri.v1.images"]
   snapshotter = "overlayfs"
+
+# Per-registry trust (hosts.toml, CA files) is read from certs.d only when
+# config_path is set; containerd 2.x leaves it empty by default.
+[plugins."io.containerd.cri.v1.images".registry]
+  config_path = "/etc/containerd/certs.d"
