@@ -49,6 +49,20 @@ rules:
   - level: Metadata
     users: ["system:serviceaccount:debug-system:prod-debug-sa"]
 
+  # The incident operator identity (production-debug ADR 010): cluster-admin
+  # for an incident session only. Record what it reads as well as what it
+  # changes (CHG-2026-12-04-audit-exec).
+  - level: Metadata
+    users: ["system:serviceaccount:debug-operator:prod-debug-operator"]
+
+  # Interactive access to containers, by anyone. kubectl 1.30 and later opens
+  # exec, attach and port-forward over WebSockets with a GET, which the write
+  # rule below does not match; only the older POST did.
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: ["pods/exec", "pods/attach", "pods/portforward"]
+
   # Any other write, by anyone.
   - level: Metadata
     verbs: ["create", "update", "patch", "delete", "deletecollection"]
