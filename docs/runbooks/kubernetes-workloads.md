@@ -68,6 +68,15 @@ kubectl -n <ns> describe pod <pod>   # Events: the exact pull error
 Common causes: a typo in the image or tag, a private registry without
 `imagePullSecrets`, or registry rate limits.
 
+**Known gap: short-lived pods.** The alert needs the same pod to stay in
+`ErrImagePull` or `ImagePullBackOff` for 5 minutes. A Jenkins agent pod is
+deleted when its build aborts, about a minute after a failed pull, so a
+registry fault that breaks every CI build never fires it. This was found on
+2026-12-05, in production-debug's timed rehearsal: no alert in 10 minutes
+([field report](https://github.com/ManuJacks/production-debug/blob/main/docs/field-reports/2026-12-05-timed-rehearsal-first-mttr.md)).
+Until a build-result alert exists, a failed CI build is reported by its
+user, not by monitoring.
+
 ## KubeContainerConfigError (ticket)
 
 Usually a referenced Secret or ConfigMap (or a key in one) does not exist.

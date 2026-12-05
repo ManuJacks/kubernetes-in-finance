@@ -76,6 +76,17 @@ rehearsal postmortem in production-debug makes this action item 2.
 | 03:00:37 | Session `SIM-20261205-02`: the target is up. 21 real calls: 17 `ok`, 4 `target_failed`, 0 bad. p99 245 ms. SLI rules: error ratio 0, both budgets at 1.0. Deadline gauge: 118.8 minutes |
 | 03:02:45 | After `close`: the target is gone within 10 s, and no production-debug alerts are pending or firing |
 
+## Post-implementation verification (2026-12-05, UTC)
+
+| Time | Check |
+|---|---|
+| 03:39 | Merged (PR #33); Flux and `13-monitoring.yml` re-applied from `main`. Live state matches the repository |
+| 04:36 | Session `SIM-20261205-05` on the released production-debug 0.4.1 image. All 10 calls were made before Prometheus first scraped the pod, and the SLIs counted them all (0.4.0 missed them; fixed in 0.4.1) |
+| 04:38:03 | **Page test.** Session `SIM-20261205-06` opened with a 16-minute TTL |
+| 04:39:23 | `ProductionDebugSessionNearDeadline` firing: "ends in 14m 37s" |
+| 04:39:53 | Alertmanager sent it to `ntfy-page` (`group_wait` 30 s); 0 failed notifications |
+| 04:40:06 | Session closed, as the runbook says; the alert resolved at 04:40:56 |
+
 ## Rollback
 
 Revert the merge and re-run `13-monitoring.yml`; delete the Cilium policy

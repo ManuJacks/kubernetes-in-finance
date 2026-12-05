@@ -54,6 +54,9 @@ scripts/incident-session.sh close --out ~/Documents/production-debug-launch/evid
 If the incident is still open, start a new session for the same incident
 after closing.
 
+Tested end to end on 2026-12-05: firing 80 s after the session entered its
+last 15 minutes, delivered to ntfy 30 s later, resolved 50 s after `close`.
+
 ## ProductionDebugToolCallsErodingBudget, ProductionDebugToolCallsSlow (ticket)
 
 Look for a pattern over the last day: one tool, one target, or the API
