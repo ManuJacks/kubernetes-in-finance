@@ -155,7 +155,7 @@ groups:
         labels:
           severity: page
         annotations:
-          summary: 'Incident session {{ $labels.incident }} ends in {{ $value | humanizeDuration }}: run `incident-session.sh close` before then, or its record is lost.'
+          summary: 'Incident session {{ $labels.incident }} ends in {{ $value | humanizeDuration }}: close it now, or its record is lost.'
           runbook: docs/runbooks/production-debug-incident-sessions.md
 
       # The AI is calling tools faster than anyone can read the results.
