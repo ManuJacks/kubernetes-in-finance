@@ -11,7 +11,7 @@ Written with the production-debug Change template
 | Configuration items | Host Prometheus (`monitoring/prometheus/prometheus.yml`, `rules/production-debug.yml`); Cilium policy `debug-system/production-debug-mcp-metrics-from-api` |
 | Implemented by | Ansible `13-monitoring.yml` (role `monitoring`, unchanged) for Prometheus; `kubectl apply -k kubernetes/network-policy`, then Flux, for the policy |
 | Risk | Low. Prometheus restarts once (about 10 s without scrapes). The Cilium policy adds one ingress allow (API server and remote-node, one port) to one pod label set; it removes nothing. |
-| Status | Proposed |
+| Status | **Implemented 2026-12-05 02:44–03:03 UTC** (approved by the operator in session, including the remote-node decision) |
 
 ## Justification
 
@@ -64,6 +64,17 @@ rehearsal postmortem in production-debug makes this action item 2.
   - tool calls appear in `production_debug_tool_calls_total`;
   - the SLI recording rules return values;
   - after `close`, the target disappears without alerting.
+
+## Implementation record (2026-12-05, UTC)
+
+| Time | Step |
+|---|---|
+| 02:44:33 | Cilium policy created (`kube-apiserver` only) |
+| 02:44:57 | `13-monitoring.yml`: `ok=24 changed=2 failed=0`. Prometheus restarted; 8 production-debug alerts loaded, no rule errors; the job had no targets |
+| 02:45:40 | Session `SIM-20261205-01` (image `production-debug:0.4.0-rc1`): the scrape timed out. `cilium-dbg monitor` on `tf-ha-worker1` showed `remote-node -> 10.244.3.139:9464` drops. Metrics were verified from inside the pod instead: 10 calls, outcomes correct. `ProductionDebugMetricsDown` went pending, as designed, and cleared after `close` |
+| ~02:58 | Policy updated: `kube-apiserver` and `remote-node`, port 9464 (generation 2) |
+| 03:00:37 | Session `SIM-20261205-02`: the target is up. 21 real calls: 17 `ok`, 4 `target_failed`, 0 bad. p99 245 ms. SLI rules: error ratio 0, both budgets at 1.0. Deadline gauge: 118.8 minutes |
+| 03:02:45 | After `close`: the target is gone within 10 s, and no production-debug alerts are pending or firing |
 
 ## Rollback
 
