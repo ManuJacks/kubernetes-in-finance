@@ -1,0 +1,11 @@
+---
+# production-debug's standing install on this cluster: its signed Helm chart,
+# installed by Flux's helm-controller (CHG-2026-12-05-flux-production-debug).
+# A release reaches the lab as a reviewed commit that changes the two digests
+# in this directory. Incident sessions are still opened and closed by
+# production-debug's scripts/incident-session.sh, never by Flux.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - chart-source.yaml
+  - helmrelease.yaml

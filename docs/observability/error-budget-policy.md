@@ -183,3 +183,8 @@ Decisions:
    one made during a freeze without an allowance.
 2. **Unrecorded burns get a record.** See
    [Every incident record states the budget it consumed](#every-incident-record-states-the-budget-it-consumed).
+3. **Flux installs production-debug** from its signed Helm chart
+   ([CHG-2026-12-05-flux-production-debug](../changes/CHG-2026-12-05-flux-production-debug.md)):
+   allowed by the platform owner's **Error budget exception**. The chart
+   includes cluster-wide admission policies, so no freeze exception covers
+   it; the reason is recorded in the change.

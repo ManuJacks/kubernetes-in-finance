@@ -17,7 +17,9 @@ reviewed.
 
 - **Flux 2.9, source-controller and kustomize-controller only.** About
   95 MiB in use for both; the workers have about 1.3 GiB allocatable each.
-  No helm-, notification- or image-controllers.
+  No notification- or image-controllers. helm-controller was added on
+  2026-12-05 for one purpose, production-debug's signed chart
+  ([CHG-2026-12-05-flux-production-debug](../changes/CHG-2026-12-05-flux-production-debug.md)).
 - **Source:** `main` of this public repository over HTTPS, so no deploy key
   or token exists in the cluster. Branch protection
   ([CHG-2026-11-30-branch-protection](../changes/CHG-2026-11-30-branch-protection.md))
@@ -55,3 +57,6 @@ reviewed.
   `kubernetes/` is now review of the cluster.
 - **Not covered:** Ansible, Terraform, monitoring and Vault are still
   applied by the operator. No alert yet if a Kustomization stays failed.
+- **Amended 2026-12-05:** production-debug is no longer applied by hand.
+  Flux installs its Helm chart by digest, only if production-debug's release
+  workflow signed it, and corrects drift in its objects.

@@ -80,6 +80,26 @@ spec:
   prune: true
   wait: true
 ---
+# production-debug's standing install, from its signed Helm chart
+# (CHG-2026-12-05-flux-production-debug; production-debug ADR 011). After
+# the admission guard and network baseline, like tenants.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kif-production-debug
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: kif-admission
+    - name: kif-network-policy
+  sourceRef: {kind: GitRepository, name: kif}
+  path: ./kubernetes/production-debug
+  interval: 5m
+  retryInterval: 1m
+  timeout: 5m
+  prune: true
+  wait: true
+---
 # Flux applies its own manifests too, so a hand edit to Flux is put back.
 # No prune: a mistake here must not delete the controllers.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
