@@ -93,7 +93,9 @@ def test_every_alert_has_a_routable_severity():
         for group in yaml.safe_load(read(rules_dir, fname))["groups"]:
             for rule in group["rules"]:
                 if "alert" in rule:
-                    assert rule["labels"]["severity"] in {"page", "ticket"}, rule["alert"]
+                    # "heartbeat" is the dead man's switch only; it is routed by name.
+                    allowed = {"heartbeat"} if rule["alert"] == "Watchdog" else {"page", "ticket"}
+                    assert rule["labels"]["severity"] in allowed, rule["alert"]
                     assert rule["annotations"].get("runbook"), rule["alert"]
 
 
@@ -146,7 +148,7 @@ def test_every_alert_has_a_promtool_test_that_fires_it():
 def test_adr_alert_inventory_matches_the_rules():
     """The severity policy (ADR-006) and the rules must not drift apart."""
     adr = read(ROOT, "docs", "decisions", "ADR-006-alerting-policy.md")
-    inventory = dict(re.findall(r"^\| `(\w+)` \| (page|ticket) \|", adr, re.MULTILINE))
+    inventory = dict(re.findall(r"^\| `(\w+)` \| (page|ticket|heartbeat) \|", adr, re.MULTILINE))
     actual = {name: rule["labels"]["severity"] for name, rule in alert_rules().items()}
     assert inventory == actual
 

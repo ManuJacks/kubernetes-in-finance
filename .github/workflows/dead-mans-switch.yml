@@ -1,0 +1,56 @@
+---
+# External dead man's switch (CHG-2026-12-05-dead-mans-switch). Every 10
+# minutes, from a GitHub-hosted runner, read the lab host's heartbeat topic
+# on ntfy and page the operator's usual ntfy topic if the host's alerting
+# has gone quiet without announcing a suspend. Never connects to the
+# cluster or the host (ADR-005).
+#
+# Secrets: KIF_HEARTBEAT_URL (https://ntfy.sh/<heartbeat topic>) and
+# KIF_PAGE_URL (https://ntfy.sh/<alert topic>).
+#
+# Limits: GitHub may delay or skip scheduled runs under load, and disables
+# schedules in a public repository after 60 days without activity.
+name: Dead man's switch
+
+"on":
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dead-mans-switch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Heartbeat check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      # The previous run's state (ok, alert, asleep) and when it last paged.
+      - name: Restore state
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .dms-state.json
+          key: dms-state-${{ github.run_id }}
+          restore-keys: dms-state-
+
+      - name: Check the heartbeat
+        env:
+          KIF_HEARTBEAT_URL: ${{ secrets.KIF_HEARTBEAT_URL }}
+          KIF_PAGE_URL: ${{ secrets.KIF_PAGE_URL }}
+          STATE_FILE: .dms-state.json
+        run: python3 scripts/alerting/deadman_check.py | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Save state
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .dms-state.json
+          key: dms-state-${{ github.run_id }}

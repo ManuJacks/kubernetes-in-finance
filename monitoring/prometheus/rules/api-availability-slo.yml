@@ -53,6 +53,11 @@ groups:
       # Counted (awake, outside grace and maintenance) hours in the window.
       - record: sli:api_availability:counted_hours_30d
         expr: count_over_time(sli:api_availability:good_ratio_30s[30d]) / 120
+      # Failed minutes of counted time in the last 24 hours (samples are 30 s).
+      - record: sli:api_availability:failed_minutes:24h
+        expr: |
+          (1 - avg_over_time(sli:api_availability:good_ratio_30s[24h]))
+          * count_over_time(sli:api_availability:good_ratio_30s[24h]) / 2
       - record: slo:api_availability:error_budget_remaining_ratio
         expr: 1 - (sli:api_availability:error_ratio_rate30d / 0.01)
       # The same budget in minutes of awake time, as the policy states it.
@@ -115,6 +120,19 @@ groups:
           severity: ticket
         annotations:
           summary: The 30-day API error budget is spent; the error budget policy's freeze applies.
+          runbook: docs/observability/error-budget-policy.md
+
+      # The error budget policy: a burn of more than 30 minutes needs an
+      # incident or change record. INC-2026-12-01 spent 103 minutes and was
+      # recorded four days later, though the burn-rate pages fired.
+      # Backtested 2026-11-22..12-05: fires for that incident and for the
+      # 2026-11-29 DR exercise (already recorded: link it, then silence).
+      - alert: ApiAvailabilityBurnNeedsRecord
+        expr: sli:api_availability:failed_minutes:24h > 30
+        labels:
+          severity: ticket
+        annotations:
+          summary: More than 30 minutes of API failures in 24 hours; open an incident record, or link the change or incident that explains them.
           runbook: docs/observability/error-budget-policy.md
 
       - alert: ApiAvailabilityProbeAbsent

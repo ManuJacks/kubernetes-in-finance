@@ -10,6 +10,15 @@ route:
   group_interval: 5m
   repeat_interval: 24h
   routes:
+    # Dead man's switch (CHG-2026-12-05-dead-mans-switch): the always-firing
+    # Watchdog goes to a heartbeat topic that a checker outside the host
+    # watches; it never reaches a person. Every 15 minutes keeps the
+    # heartbeat inside ntfy.sh's anonymous daily message limit.
+    - matchers: ['alertname="Watchdog"']
+      receiver: heartbeat
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 15m
     - matchers: ['severity="page"']
       receiver: ntfy-page
       repeat_interval: 4h
@@ -32,6 +41,10 @@ inhibit_rules:
       - alertname=~"KubePodStuckPending|KubeDeploymentReplicasUnavailable|KubeStatefulSetReplicasUnavailable|KubeDaemonSetPodsUnavailable"
 
 receivers:
+  - name: heartbeat
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/heartbeat-url
+        send_resolved: false
   - name: ntfy-page
     webhook_configs:
       - url_file: /etc/alertmanager/secrets/ntfy-page-url

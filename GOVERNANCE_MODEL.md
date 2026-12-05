@@ -134,6 +134,17 @@ Each governed change should link to:
 - Backout execution, if required.
 - Closure and post-implementation review.
 
+The change record (`docs/changes/CHG-*.md`) goes in the same pull request as
+the change. The CI check `change-record` (`scripts/ci/check_change_record.py`)
+fails a pull request that touches `ansible/`, `terraform/`, `monitoring/`,
+`kubernetes/`, `vault/` or `scripts/dr/` without one. The only exception is
+a commit trailer `No-Change-Record: <reason>`, for edits that change nothing
+that runs. Added 2026-12-05: five of the first fifteen change records were
+written after their change.
+
+The check cannot see a change applied to the live platform before its pull
+request exists. Only the record's implementation timestamps show that.
+
 ## 8. Operational controls
 
 The reference model will address:

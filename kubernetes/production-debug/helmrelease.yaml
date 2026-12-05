@@ -29,8 +29,8 @@ spec:
   values:
     environment: lab
     image:
-      tag: "0.5.1"
-      digest: sha256:b151993390f89cfb2855e0d3268781fb0fcf4005c703d809250da89c0dc33ba7
+      tag: "0.5.2"
+      digest: sha256:5550a00ae0676e96913a1abc4872588ac74e44915b8f6ba268cc40d0c0778d36
     breakglass:
       enabled: true
     labEgress:

@@ -18,8 +18,13 @@ groups:
       - record: etcd_backup:success_ratio_7d
         expr: avg_over_time(etcd_backup_last_run_success[7d])
 
+      # Only when the collector is fresh: a stale collector freezes the
+      # snapshot timestamp, so the age grows whether or not backups run
+      # (INC-2026-11-25: 70 hours "stale", 11 pages, cause was the collector).
       - alert: EtcdBackupRPOAtRisk
-        expr: etcd_backup:newest_snapshot_age_seconds > 90 * 60
+        expr: |
+          etcd_backup:newest_snapshot_age_seconds > 90 * 60
+          unless on () (time() - etcd_backup_collector_last_run_timestamp_seconds > 600)
         for: 5m
         labels:
           severity: page
@@ -62,4 +67,15 @@ groups:
           severity: ticket
         annotations:
           summary: The etcd backup metrics collector has not reported for 10 minutes; RPO is not being measured.
+          runbook: docs/runbooks/etcd-backup-restore.md
+
+      # Past the RPO slack with no measurement, the RPO is unknown: page, and
+      # say so, rather than claim a breach that may not exist.
+      - alert: EtcdBackupRPOUnknown
+        expr: time() - etcd_backup_collector_last_run_timestamp_seconds > 90 * 60
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: The etcd backup collector has not reported for 90 minutes; whether the 1-hour RPO holds is unknown.
           runbook: docs/runbooks/etcd-backup-restore.md

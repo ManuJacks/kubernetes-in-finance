@@ -1,0 +1,20 @@
+---
+- name: Install earlyoom
+  ansible.builtin.apt:
+    name: earlyoom
+    state: present
+
+- name: Configure earlyoom
+  ansible.builtin.template:
+    src: earlyoom.j2
+    dest: /etc/default/earlyoom
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart earlyoom
+
+- name: Enable and start earlyoom
+  ansible.builtin.systemd_service:
+    name: earlyoom
+    state: started
+    enabled: true

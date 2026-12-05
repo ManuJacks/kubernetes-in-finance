@@ -71,6 +71,7 @@ services:
       - {{ monitoring_home }}/config/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - {{ monitoring_home }}/secrets/ntfy-page-url:/etc/alertmanager/secrets/ntfy-page-url:ro
       - {{ monitoring_home }}/secrets/ntfy-ticket-url:/etc/alertmanager/secrets/ntfy-ticket-url:ro
+      - {{ monitoring_home }}/secrets/heartbeat-url:/etc/alertmanager/secrets/heartbeat-url:ro
       - alertmanager-data:/alertmanager
     mem_limit: {{ monitoring_memory_limits.alertmanager }}
 
