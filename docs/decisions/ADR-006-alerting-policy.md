@@ -109,6 +109,7 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `ApiAvailabilitySlowBurn` | page | Users affected: 5% of the budget in 6 hours |
 | `ApiAvailabilityBudgetErosion` | ticket | Slow erosion over 3 days; no immediate harm |
 | `ApiAvailabilityBudgetExhausted` | ticket | A decision, not an emergency: the [error budget policy](../observability/error-budget-policy.md)'s freeze applies |
+| `ApiAvailabilityBurnNeedsRecord` | ticket | Over 30 minutes lost in 24 hours: the error budget policy requires a record ([INC-2026-12-01](../incidents/INC-2026-12-01-host-memory-exhaustion.md) had none for four days) |
 | `ApiAvailabilityProbeAbsent` | ticket | Monitoring blind spot |
 | `EtcdBackupRPOAtRisk` | page | Data-loss objective already breached (only while the collector is fresh) |
 | `EtcdBackupRPOUnknown` | page | Collector silent 90 minutes: whether the data-loss objective holds is unknown ([INC-2026-11-25](../incidents/INC-2026-11-25-etcd-backup-monitoring-blind.md)) |
@@ -140,6 +141,8 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `TenantQuotaNearlyFull` | ticket | A tenant's next deploy may be rejected; not urgent until it is ([ADR-010](ADR-010-golden-path-onboarding.md)) |
 | `NodeMemoryPressureWarning` | ticket | Headroom shrinking |
 | `NodeMemoryPressureCritical` | page | OOM evictions imminent |
+| `HostMemoryHeadroomLow` | ticket | The host's memory reserve is spent; nothing fails yet ([capacity model](../architecture/capacity-model.md)) |
+| `HostMemoryExhaustionPredicted` | page | Host memory and swap run out within the hour; the VMs are the next to go (INC-2026-12-01) |
 | `NodeCpuHighUtilizationWarning` | ticket | Headroom shrinking |
 | `NodeCpuSaturatedCritical` | page | Control-plane starvation risk |
 | `NodeDiskSpaceFillingFast` | ticket | Headroom shrinking |
