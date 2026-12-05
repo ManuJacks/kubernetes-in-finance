@@ -38,6 +38,7 @@ passing commits reach it.
 | V2 | Direct push of an empty commit to kif `main` | **Rejected**: `GH006: Protected branch update failed ... Changes must be made through a pull request ... 5 of 5 required status checks are expected`; `origin/main` unchanged at `dc28252` |
 | V3 | PR #24 while CI was running | `mergeStateStatus: BLOCKED` |
 | V4 | After #27 merged, `Image supply chain` added to kif `main`'s required checks (6 in total) | PASS |
+| V5 | 2026-12-05 21:45 UTC, at the owner's request: `Change record in the same pull request` (from #39) added to kif `main`'s required checks (7 in total). `gh api .../required_status_checks` lists all 7, `strict: true`; open PRs #42, #51 and #52 pass it | PASS |
 
 ## Not covered
 
