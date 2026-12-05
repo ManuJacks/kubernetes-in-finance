@@ -153,6 +153,18 @@ jobs:
       - name: Verify signatures and scan
         run: scripts/supply-chain/verify-images.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
+  ledger:
+    name: Reference ledger image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      # Built and run as the manifest runs it; never pushed (CHG-2026-12-05-reference-ledger).
+      # The crash and idempotency tests run with pytest in "ShellCheck and tests".
+      - name: Build and smoke test
+        run: scripts/ledger-smoke.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest

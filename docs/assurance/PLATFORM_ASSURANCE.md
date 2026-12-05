@@ -39,10 +39,10 @@ Rules:
 | State | Count |
 |---|---|
 | Proven | 22 |
-| Tested | 6 |
+| Tested | 7 |
 | Implemented | 1 |
 | Designed | 2 |
-| Not started | 3 |
+| Not started | 2 |
 | Boundary | 1 |
 | **Total** | **35** |
 
@@ -116,7 +116,7 @@ Rules:
 
 | Capability | State | Evidence | Gap |
 |---|---|---|---|
-| Reference transaction workload (idempotency, durability, audit history) | **Not started** | [Roadmap section 8](../architecture/roadmap.md) | — |
+| Reference transaction workload (idempotency, durability, audit history) | **Tested** (in CI, not deployed) | [CHG-2026-12-05-reference-ledger](../changes/CHG-2026-12-05-reference-ledger.md): `tests/test_ledger.py`, including 400 concurrent transfers across a `kill -9` with no transfer lost or doubled; `scripts/ledger-smoke.sh` runs the image under the manifest's restrictions | Not on the cluster: no StorageClass ([ADR-013](../decisions/ADR-013-tenant-persistent-storage.md), proposed) and no signed release. Process crash only, not power loss. The hash chain detects tampering; it does not prevent it |
 
 ## Next, in order
 

@@ -109,11 +109,19 @@ the existing deployment first.
 
 ### 8. Financial reference workload
 
-- [ ] Deploy a representative transaction-processing service.
-- [ ] Demonstrate idempotent request handling.
-- [ ] Prevent duplicate transaction processing.
-- [ ] Preserve committed transaction integrity during retries and failures.
-- [ ] Demonstrate auditable transaction history.
+Built and tested in CI on 2026-12-05
+([CHG-2026-12-05-reference-ledger](../changes/CHG-2026-12-05-reference-ledger.md)).
+The ticks below are CI evidence, not cluster evidence.
+
+- [ ] Deploy a representative transaction-processing service. Blocked on
+      storage ([ADR-013](../decisions/ADR-013-tenant-persistent-storage.md),
+      proposed), a signed release, and the error budget freeze.
+- [x] Demonstrate idempotent request handling.
+- [x] Prevent duplicate transaction processing.
+- [x] Preserve committed transaction integrity during retries and failures
+      (a process crash; not power loss).
+- [x] Demonstrate auditable transaction history (tamper-evident, not
+      tamper-proof).
 - [ ] Apply sensitive-data logging and access controls.
 
 ### 9. Evidence and operational handover
