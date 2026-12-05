@@ -10,8 +10,8 @@ metadata:
 spec:
   url: oci://ghcr.io/manujacks/charts/production-debug
   ref:
-    # 0.5.1
-    digest: sha256:91e459a9e6acb8775ce1d18100291b7a6cf90496f94172ff2237621c84f56f9c
+    # 0.5.2
+    digest: sha256:01ca7997c6114a1bebd737468ee586be5405b36f256c5941f666b7b982f353aa
   interval: 30m
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
