@@ -1,10 +1,10 @@
 # Reference ledger (CHG-2026-12-05-reference-ledger). NOT deployed: Flux does
 # not reference this directory. Deploying needs:
-#   1. persistent storage: the cluster has no StorageClass (ADR-013, proposed);
+#   1. persistent storage: the cluster has no StorageClass yet (ADR-013 accepted local-path; not installed);
 #   2. a signed image by digest (ADR-012): the tag below is refused by
 #      admission in tenant namespaces until a release replaces it;
-#   3. the error budget at least Low, and the host memory budget decided
-#      (INC-2026-12-01 action 2).
+#   3. the error budget at least Low (the host memory budget is decided:
+#      docs/architecture/capacity-model.md).
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

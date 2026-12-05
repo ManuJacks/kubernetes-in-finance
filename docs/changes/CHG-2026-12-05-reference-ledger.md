@@ -7,13 +7,13 @@ Written with the production-debug Change template
 | Field | Value |
 |---|---|
 | Type | Normal |
-| Related records | [Roadmap section 8](../architecture/roadmap.md) (financial reference workload); [platform assurance](../assurance/PLATFORM_ASSURANCE.md) ("Reference transaction workload", Not started); [ADR-013](../decisions/ADR-013-tenant-persistent-storage.md) (storage, proposed); [ADR-012](../decisions/ADR-012-image-verification.md); [error budget policy](../observability/error-budget-policy.md) |
+| Related records | [Roadmap section 8](../architecture/roadmap.md) (financial reference workload); [platform assurance](../assurance/PLATFORM_ASSURANCE.md) ("Reference transaction workload", Not started); [ADR-013](../decisions/ADR-013-tenant-persistent-storage.md) (storage: option A accepted, not installed); [ADR-012](../decisions/ADR-012-image-verification.md); [error budget policy](../observability/error-budget-policy.md) |
 | Configuration items | `workloads/ledger/` (application, Dockerfile, manifests); `tests/test_ledger.py`; `scripts/ledger-smoke.sh`; CI job `ledger` |
 | Implemented by | CI only. **Nothing is applied to the cluster** |
 | Risk | None to the platform: no cluster or host change. Flux does not reference `workloads/` |
 | Error budget at approval | **Exhausted**, −97.2 min, 107.3 counted hours (2026-12-05 10:20Z). Allowed under freeze exception 3: repository and CI only, off the API path; nothing to back out on the platform |
 | Requested by | Platform owner, 2026-12-05 ("do all 4": priority 4, the reference transaction workload); prepared by Claude |
-| Status | **Implemented in CI.** Deployment is blocked on three owner decisions (below) |
+| Status | **Implemented in CI.** Merged by the platform owner on 2026-12-05. Deployment waits on the error budget and a signed release (below) |
 
 ## Justification
 
@@ -42,7 +42,8 @@ stats`, 2026-12-05), under a 64 MiB limit.
 - **It is not deployed.** The cluster has no StorageClass. A ledger whose
   data dies with its pod would undercut the durability it is meant to show.
   [ADR-013](../decisions/ADR-013-tenant-persistent-storage.md) sets out the
-  options and stays *Proposed*.
+  options. The owner accepted option A, local-path, on 2026-12-05; it is not
+  installed yet.
 - **Durability is shown against a process crash, not a node or disk
   crash.** A SIGKILL tests SQLite's commit protocol. It does not test power
   loss, where the disk's write cache matters.
@@ -57,9 +58,11 @@ stats`, 2026-12-05), under a 64 MiB limit.
 
 ## To deploy (owner decisions, in this order)
 
-1. The error budget at least Low (projected around 2026-12-29) and the host
-   memory budget decided (INC-2026-12-01 action 2).
-2. ADR-013: choose the storage option.
+1. The error budget at least Low (projected around 2026-12-29). The host
+   memory budget is decided (2026-12-05,
+   [capacity model](../architecture/capacity-model.md)).
+2. ~~ADR-013: choose the storage option.~~ Done 2026-12-05: option A,
+   local-path. Installing it is its own change, after step 1.
 3. A signed release of the image (`publish-container.yml` on a `vX.Y.Z`
    tag, as ADR-012 trusts), and the digest put in
    `workloads/ledger/k8s/ledger.yaml` in place of the `unreleased` tag,

@@ -1,7 +1,8 @@
 # ADR-013: Persistent storage for tenant workloads
 
-- **Status:** **Proposed** 2026-12-05. Prepared by Claude for the platform
-  owner; not accepted. Nothing is installed.
+- **Status:** **Accepted** 2026-12-05 by the platform owner: option A,
+  local-path-provisioner. Proposed the same day, prepared by Claude.
+  **Not installed yet:** it is applied after the error budget is at least Low.
 - **Scope:** tenant namespaces (`app-*`) that need data to outlive a pod
 
 ## Context
@@ -50,3 +51,13 @@ than SQLite's NFS locking risk.
 1. A, B or another option.
 2. When to apply it: after the budget is at least Low (projected around
    2026-12-29) and the host memory budget is decided.
+
+## Decision
+
+2026-12-05, platform owner: **option A**, as proposed, applied when the
+error budget is at least Low (projected around 2026-12-29). The host memory
+budget is decided ([capacity model](../architecture/capacity-model.md)).
+local-path-provisioner's ~10 MiB fits inside the workers' 3 GiB, and the
+platform VMs do not grow. Installing it needs its own change record: the
+provisioner pinned by digest and applied through Flux, and the ledger's hourly
+SQLite backup to the host NFS store.

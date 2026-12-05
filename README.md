@@ -117,7 +117,7 @@ See the [Platform Architecture Overview](docs/architecture/overview.md).
 | Tenant onboarding | [ADR-010: Golden-path onboarding](docs/decisions/ADR-010-golden-path-onboarding.md) (accepted) |
 | GitOps | [ADR-011: Flux applies the platform from `main`](docs/decisions/ADR-011-gitops-flux.md) (accepted) |
 | Image supply chain | [ADR-012: Signed images only, by digest](docs/decisions/ADR-012-image-verification.md) (accepted; enforced) |
-| Tenant persistent storage | [ADR-013: Storage for stateful tenants](docs/decisions/ADR-013-tenant-persistent-storage.md) (**proposed**) |
+| Tenant persistent storage | [ADR-013: Storage for stateful tenants](docs/decisions/ADR-013-tenant-persistent-storage.md) (**accepted**: local-path, not installed yet) |
 
 ## Engineering Standards and Governance
 

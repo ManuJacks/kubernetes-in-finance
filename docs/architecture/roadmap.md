@@ -115,7 +115,7 @@ The ticks below are CI evidence, not cluster evidence.
 
 - [ ] Deploy a representative transaction-processing service. Blocked on
       storage ([ADR-013](../decisions/ADR-013-tenant-persistent-storage.md),
-      proposed), a signed release, and the error budget freeze.
+      local-path accepted, not installed), a signed release, and the error budget freeze.
 - [x] Demonstrate idempotent request handling.
 - [x] Prevent duplicate transaction processing.
 - [x] Preserve committed transaction integrity during retries and failures
