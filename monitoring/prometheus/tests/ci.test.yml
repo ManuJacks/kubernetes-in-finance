@@ -1,0 +1,76 @@
+---
+rule_files:
+  - ../rules/ci.yml
+
+evaluation_interval: 30s
+
+tests:
+  # The 2026-12-05 rehearsal: build aborted, agent pod deleted after ~70 s.
+  - interval: 30s
+    input_series:
+      - series: default_jenkins_builds_last_build_result_ordinal{job="jenkins",instance="127.0.0.1:8080",jenkins_job="smoke-test"}
+        values: "0 0 4 4 4 4 0 0"
+      - series: default_jenkins_builds_last_build_result_ordinal{job="jenkins",instance="127.0.0.1:8080",jenkins_job="never-run"}
+        values: "3x7"
+      - series: kube_pod_container_status_waiting_reason{namespace="ci",pod="agent-1",container="jnlp",reason="ImagePullBackOff"}
+        values: "1 1 1 stale"
+      - series: kube_pod_info{namespace="ci",pod="agent-1"}
+        values: "1 1 1 stale"
+      # Still exists: KubeContainerImagePullFailing's case, not this one.
+      - series: kube_pod_container_status_waiting_reason{namespace="web",pod="api-1",container="api",reason="ErrImagePull"}
+        values: "1x40"
+      - series: kube_pod_info{namespace="web",pod="api-1"}
+        values: "1x40"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: CIBuildFailing
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: CIBuildFailing
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              jenkins_job: smoke-test
+            exp_annotations:
+              summary: "Jenkins job smoke-test: the latest build did not succeed (result 4: 2 failed, 4 aborted)."
+              runbook: docs/runbooks/ci-jenkins.md
+      # A successful build resolves it; NOT_BUILT (3) never fires.
+      - eval_time: 3m
+        alertname: CIBuildFailing
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: KubeShortLivedPodImagePullFailed
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: KubeShortLivedPodImagePullFailed
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              namespace: ci
+              pod: agent-1
+              container: jnlp
+            exp_annotations:
+              summary: "ci/agent-1 failed to pull its image for jnlp and is gone."
+              runbook: docs/runbooks/ci-jenkins.md
+      - eval_time: 12m
+        alertname: KubeShortLivedPodImagePullFailed
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: up{job="jenkins",instance="127.0.0.1:8080"}
+        values: "1 0x15"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: JenkinsMetricsDown
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: JenkinsMetricsDown
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: jenkins
+              instance: 127.0.0.1:8080
+            exp_annotations:
+              summary: Jenkins metrics cannot be scraped; CI build failures are not detected.
+              runbook: docs/runbooks/ci-jenkins.md

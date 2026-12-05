@@ -17,7 +17,9 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook ansible/playbooks/13-monitor
 
 No sudo is required; the user must be in the `docker` group. The play
 verifies that every scrape target is up, every rule loaded and Prometheus is
-connected to Alertmanager. It also installs the weekly restore drill as a
+connected to Alertmanager. That includes the lab's Jenkins: start
+`kif-jenkins-throwaway` before running the play. The production-debug job has
+no targets between incidents, which is not a failure. It also installs the weekly restore drill as a
 user systemd timer (`systemctl --user list-timers kif-restore-drill.timer`).
 
 ## Recovery KPIs
@@ -54,6 +56,8 @@ Alertmanager `group_wait` (30 s) and ntfy delivery.
 | **RTO evidence** | `scripts/drills/etcd-restore-drill.sh`: timed isolated restore of the newest snapshot, weekly | Ticket if the last drill failed or none ran in 8 days |
 | **Alerting pipeline** | Alertmanager reachability and failed-delivery counter | Ticket (visible in Grafana even when delivery is broken) |
 | **Workload health** | kube-state-metrics in the cluster, scraped through the API server proxy: node Ready condition, container waiting/termination reasons, pod phase, controller replica counts, Jobs, PVCs | Page on a NotReady node or an OOM kill; ticket on crash loops, image pull or config errors, Pending pods or PVCs, controllers short of replicas, failed Jobs, or kube-state-metrics itself missing ([runbook](../runbooks/kubernetes-workloads.md)) |
+| **production-debug incident sessions**: 99% of the AI's valid tool calls succeed, 99% within 2.5 s, over 30 days (production-debug `docs/SLO.md`) | The MCP pod's `metrics` container, discovered through the Kubernetes API and scraped through the API server proxy only while a session exists ([CHG-2026-12-05](../changes/CHG-2026-12-05-production-debug-slo.md)) | Page on a fast budget burn during an incident, or a session 15 minutes from its deadline; tickets for slow erosion, latency, rate limiting, a damaged log, or metrics down ([runbook](../runbooks/production-debug-incident-sessions.md)) |
+| **CI**: the lab's Jenkins builds | Jenkins Prometheus plugin (job `jenkins`, `http://127.0.0.1:8080/prometheus/`), and kube-state-metrics for agent pods that failed to pull and are already gone ([CHG-2026-12-05-ci-detection](../changes/CHG-2026-12-05-ci-detection.md)) | Tickets: a job's latest build failed or was aborted, a short-lived pod failed to pull, or the Jenkins scrape is down ([runbook](../runbooks/ci-jenkins.md)) |
 
 Each API server is also probed directly (bypassing HAProxy). That is
 diagnostic, not part of the SLO.
@@ -67,7 +71,7 @@ page caused by the host suspending
 [CHG-2026-11-22](../changes/CHG-2026-11-22-burn-rate-data-guard.md)).
 
 Rules are unit-tested with `promtool test rules`
-(`monitoring/prometheus/tests/rules.test.yml`), including cases that must
+(`monitoring/prometheus/tests/*.test.yml`), including cases that must
 *not* alert, such as a 4-second failover blip or a monitoring gap.
 `tests/test_monitoring.py` fails if an alert has no firing test, no runbook
 file, or a severity different from ADR-006.

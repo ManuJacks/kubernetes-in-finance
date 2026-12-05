@@ -154,6 +154,9 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `ProductionDebugAIRateLimited` | ticket | The limit is already protecting the cluster; a human should look at the AI's loop |
 | `ProductionDebugMetricsDown` | ticket | Monitoring blind spot |
 | `ProductionDebugLogDamaged` | ticket | Evidence quality; nothing is failing now |
+| `CIBuildFailing` | ticket | Engineers are blocked, but production keeps serving; the notification still reaches the phone ([CHG-2026-12-05-ci-detection](../changes/CHG-2026-12-05-ci-detection.md)) |
+| `KubeShortLivedPodImagePullFailed` | ticket | The cause behind a failing CI build or Job; same urgency as the build |
+| `JenkinsMetricsDown` | ticket | Monitoring blind spot |
 
 ## Consequences
 
@@ -161,11 +164,14 @@ severity, inhibit, or deletion) recorded in the review. Process:
   addition to the SLO and RPO pages. The review measures whether that is
   sustainable for one person.
 - New alerts cannot merge without a test, a runbook and an inventory entry.
-- **Known detection gap (2026-12-05):** nothing alerts on failing CI builds.
-  `KubeContainerImagePullFailing` cannot see Jenkins agent pods, which live
-  about a minute (runbook `kubernetes-workloads.md`). Candidate fix: an alert
-  on Jenkins build results, through the Jenkins Prometheus plugin. For the
-  next review.
+- **CI detection gap, found and closed on 2026-12-05.** Nothing alerted on
+  failing CI builds: `KubeContainerImagePullFailing` cannot see Jenkins
+  agent pods, which live about a minute. `CIBuildFailing` (build results,
+  through the Jenkins Prometheus plugin) and `KubeShortLivedPodImagePullFailed`
+  now cover it
+  ([CHG-2026-12-05-ci-detection](../changes/CHG-2026-12-05-ci-detection.md)).
+  Both are tickets: CI being down blocks engineers but does not stop
+  production serving.
 - `ntfy` remains best-effort, with no escalation or acknowledgement
   ([monitoring](../monitoring/README.md)); this policy decides what is
   urgent, not how reliably it is delivered.
