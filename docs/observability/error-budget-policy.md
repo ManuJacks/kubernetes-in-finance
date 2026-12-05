@@ -84,6 +84,19 @@ Each change record gets a row: `Error budget at approval | <state>, <remaining
 minutes>, <counted hours>`. A change that the freeze would block cites
 its exception number (1–3 above) or the owner's override.
 
+### Every incident record states the budget it consumed
+
+An incident record dated from 2026-11-30 says `Error budget consumed`, in
+minutes. When the budget falls by more than 30 minutes and no incident or
+change record explains it, open an incident record for it. This was added
+after
+[INC-2026-12-01](../incidents/INC-2026-12-01-host-memory-exhaustion.md),
+which spent 103 minutes and was found only four days later.
+
+`tests/test_error_budget.py` enforces both rules for records dated from
+2026-11-30. A change record made during a freeze must cite exception 1, 2
+or 3, or the owner's **Error budget exception**.
+
 ## Planned maintenance
 
 A window is declared in `monitoring/prometheus/rules/planned-maintenance.yml`,
@@ -148,3 +161,25 @@ Decisions:
 5. **Lesson:** the DR alone spent the month's budget, because it wasn't
    declared. From now on, a planned exercise that takes the API down is
    declared as a window in advance.
+
+### 2026-12-05: still frozen; the freeze's records reviewed
+
+| | |
+|---|---|
+| State | **Exhausted**: remaining −152% (**−97.5 minutes**), error ratio 2.52% over 107.1 counted hours (Prometheus at 09:48Z) |
+| What spent it | [INC-2026-12-01](../incidents/INC-2026-12-01-host-memory-exhaustion.md), host memory exhaustion and reset: **about 103 minutes**, recorded only on 2026-12-05. DR rehearsal 2026-11-29: 48.5. 2026-12-02 00:00Z and 19:00Z hours: 9.3 and 7.2 (the host reboot on 2026-12-02 19:04–19:11Z) |
+| Projected end of freeze | Not before the DR leaves the 30-day window (2026-12-29) and INC-2026-12-01 does (2026-12-31), if nothing else fails |
+
+Decisions:
+
+1. **Four December change records did not state the budget.** They now
+   do, retroactively:
+   [containerd certs.d](../changes/CHG-2026-12-04-containerd-registry-certs-d.md),
+   [production-debug SLO](../changes/CHG-2026-12-05-production-debug-slo.md)
+   and [CI detection](../changes/CHG-2026-12-05-ci-detection.md) under
+   exception 3, and [audit exec](../changes/CHG-2026-12-04-audit-exec.md)
+   as an owner override, since it restarted the API servers.
+   `tests/test_error_budget.py` now fails a record that omits the row, or
+   one made during a freeze without an allowance.
+2. **Unrecorded burns get a record.** See
+   [Every incident record states the budget it consumed](#every-incident-record-states-the-budget-it-consumed).

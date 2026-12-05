@@ -80,3 +80,62 @@ def test_policy_states_the_same_objective_as_the_rules():
     assert "**99%**" in policy
     for threshold in ("0.056", "0.0233"):
         assert threshold in policy
+
+
+# Records under the policy ("Every change record states the budget"). The
+# policy took effect on 2026-11-30 (decision "first state, freeze").
+CHANGES = os.path.join(ROOT, "docs", "changes")
+INCIDENTS = os.path.join(ROOT, "docs", "incidents")
+POLICY_START = "2026-11-30"
+# Implemented at 00:19Z on 2026-11-30, before the policy merged (05:13Z).
+BEFORE_POLICY = {"CHG-2026-11-30-golden-path-onboarding.md"}
+# The change that defines the budget: there was no state to state yet.
+DEFINES_POLICY = "CHG-2026-11-30-realistic-error-budget.md"
+BUDGET_ROW = re.compile(r"(?m)^\| Error budget at approval \| (.+) \|$")
+STATE = re.compile(r"\*\*(Healthy|Low|Exhausted|Not enough data)\*\*")
+FREEZE_ALLOWANCE = re.compile(r"exceptions? [123]\b|\*\*Error budget exception\*\*")
+
+
+def _records(directory, prefix):
+    for name in sorted(os.listdir(directory)):
+        match = re.match(prefix + r"-(\d{4}-\d{2}-\d{2})-", name)
+        if match and match.group(1) >= POLICY_START:
+            with open(os.path.join(directory, name), encoding="utf-8") as handle:
+                yield name, handle.read()
+
+
+def test_change_records_state_the_budget():
+    missing = [
+        name
+        for name, text in _records(CHANGES, "CHG")
+        if name not in BEFORE_POLICY and not BUDGET_ROW.search(text)
+    ]
+    assert not missing, f"no 'Error budget at approval' row: {missing}"
+
+
+def test_budget_row_names_a_state_and_a_freeze_allowance():
+    for name, text in _records(CHANGES, "CHG"):
+        if name == DEFINES_POLICY:
+            continue
+        for row in BUDGET_ROW.findall(text):
+            state = STATE.search(row)
+            assert state, f"{name}: the budget row names no state in bold"
+            if state.group(1) == "Exhausted":
+                assert FREEZE_ALLOWANCE.search(row), (
+                    f"{name}: changed during a freeze without citing exception 1-3 "
+                    "or the owner's **Error budget exception**"
+                )
+
+
+def test_incident_records_state_the_budget_consumed():
+    missing = [
+        name
+        for name, text in _records(INCIDENTS, "INC")
+        if "Error budget consumed" not in text
+    ]
+    assert not missing, f"incident records without 'Error budget consumed': {missing}"
+
+
+def test_exemption_list_is_still_needed():
+    names = {name for name, _ in _records(CHANGES, "CHG")}
+    assert BEFORE_POLICY | {DEFINES_POLICY} <= names, "an exempted record no longer exists"

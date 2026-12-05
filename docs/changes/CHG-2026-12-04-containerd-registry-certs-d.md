@@ -11,6 +11,7 @@ Written with the production-debug Change template
 | Configuration items | `/etc/containerd/config.toml` on `tf-ha-worker1..2` (and every node the role manages); `/etc/containerd/certs.d/10.97.0.1:5443/` on the workers |
 | Implemented by | Ansible role `containerd` (`templates/config.toml.j2`) |
 | Risk | Low: containerd restarts once per node; running containers are not restarted. A malformed `config.toml` stops containerd on that node, detected at once by `systemctl is-active containerd` |
+| Error budget at approval | **Exhausted**, −103.4 min, 97.1 counted hours (2026-12-04 19:12Z). Allowed under freeze exception 3: worker containerd configuration is off the API path, and backout is one step (restore `config.toml`, restart containerd). Recorded retroactively on 2026-12-05; the record did not state the budget when written |
 | Status | **Applied by hand to `tf-ha-worker1` and `tf-ha-worker2` on 2026-12-04** during production-debug lab testing; this change makes the role agree |
 
 ## Justification

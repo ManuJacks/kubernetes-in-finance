@@ -11,6 +11,7 @@ Written with the production-debug Change template
 | Configuration items | Host Prometheus (`monitoring/prometheus/prometheus.yml`, `rules/production-debug.yml`); Cilium policy `debug-system/production-debug-mcp-metrics-from-api` |
 | Implemented by | Ansible `13-monitoring.yml` (role `monitoring`, unchanged) for Prometheus; `kubectl apply -k kubernetes/network-policy`, then Flux, for the policy |
 | Risk | Low. Prometheus restarts once (about 10 s without scrapes). The Cilium policy adds one ingress allow (API server and remote-node, one port) to one pod label set; it removes nothing. |
+| Error budget at approval | **Exhausted**, −100.9 min, 101.5 counted hours (2026-12-05 02:44Z). Allowed under freeze exception 3: host Prometheus is off the API path; the Cilium policy adds one ingress allow to one pod label set in `debug-system`, not cluster-wide, and is undone by deleting it. Recorded retroactively on 2026-12-05 |
 | Status | **Implemented 2026-12-05 02:44–03:03 UTC** (approved by the operator in session, including the remote-node decision) |
 
 ## Justification

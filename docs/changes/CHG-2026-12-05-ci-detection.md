@@ -11,6 +11,7 @@ Written with the production-debug Change template
 | Configuration items | Host Prometheus (`monitoring/prometheus/prometheus.yml`, `rules/ci.yml`) |
 | Implemented by | Ansible `13-monitoring.yml` (role `monitoring`, unchanged) |
 | Risk | Low. Prometheus and Alertmanager restart once (about 10 s without scrapes). Three ticket alerts and one scrape job are added; nothing is removed or loosened. |
+| Error budget at approval | **Exhausted**, −99.1 min, 104.5 counted hours (2026-12-05 05:45Z). Allowed under freeze exception 3: host Prometheus only, off the API path; backout is reverting the rule file and rerunning the play. Recorded retroactively on 2026-12-05 |
 | Status | **Implemented 2026-12-05 05:45 UTC**, approved by the operator ("fix the detection gap") |
 
 ## Justification
