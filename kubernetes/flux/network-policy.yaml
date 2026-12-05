@@ -3,8 +3,10 @@
 # exactly the paths it needs. Kubelet probes are always allowed by Cilium.
 #
 # source-controller: clones github.com over HTTPS (by name, so Cilium's DNS
-# proxy must see its lookups), talks to the API, and serves artifacts to
-# kustomize-controller on port 9090.
+# proxy must see its lookups), pulls production-debug's chart from ghcr.io
+# (blobs redirect to pkg-containers.githubusercontent.com) and checks its
+# keyless signature against Sigstore's public trust root, talks to the API,
+# and serves artifacts to kustomize-controller and helm-controller on 9090.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -13,7 +15,7 @@ metadata:
   labels:
     app.kubernetes.io/part-of: kif-network-policy
 spec:
-  description: "source-controller: github.com:443, the API, and artifacts to kustomize-controller."
+  description: "source-controller: github.com, ghcr.io and Sigstore on 443, the API, and artifacts to kustomize- and helm-controller."
   endpointSelector:
     matchLabels:
       app: source-controller
@@ -31,8 +33,16 @@ spec:
           rules:
             dns:
               - matchName: github.com
+              - matchName: ghcr.io
+              - matchName: pkg-containers.githubusercontent.com
+              - matchName: tuf-repo-cdn.sigstore.dev
+              - matchName: rekor.sigstore.dev
     - toFQDNs:
         - matchName: github.com
+        - matchName: ghcr.io
+        - matchName: pkg-containers.githubusercontent.com
+        - matchName: tuf-repo-cdn.sigstore.dev
+        - matchName: rekor.sigstore.dev
       toPorts:
         - ports:
             - port: "443"
@@ -44,8 +54,8 @@ spec:
               protocol: TCP
   ingress:
     - fromEndpoints:
-        - matchLabels:
-            app: kustomize-controller
+        - matchExpressions:
+            - {key: app, operator: In, values: [kustomize-controller, helm-controller]}
       toPorts:
         - ports:
             - port: "9090"
@@ -65,6 +75,34 @@ spec:
   endpointSelector:
     matchLabels:
       app: kustomize-controller
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app: source-controller
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    - toEntities: ["kube-apiserver"]
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+---
+# helm-controller: fetches the chart from source-controller and installs it
+# through the API. Nothing else, in or out.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: helm-controller
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: kif-network-policy
+spec:
+  description: "helm-controller: source-controller artifacts and the API only."
+  endpointSelector:
+    matchLabels:
+      app: helm-controller
   egress:
     - toEndpoints:
         - matchLabels:

@@ -1,13 +1,15 @@
 ---
 # Flux (CHG-2026-11-30-flux-gitops): source-controller and kustomize-controller
-# only. They apply kubernetes/admission, kubernetes/network-policy and
-# kubernetes/tenants from main, and put back anything changed by hand.
+# apply kubernetes/admission, kubernetes/network-policy and kubernetes/tenants
+# from main, and put back anything changed by hand. helm-controller
+# (CHG-2026-12-05-flux-production-debug) installs production-debug's signed
+# Helm chart (kubernetes/production-debug).
 #
 # First install, by hand:   kubectl apply -k kubernetes/flux
 # After that, Flux applies this directory itself (Kustomization kif-flux).
 #
 # gotk-components.yaml is generated, never edited:
-#   flux install --components=source-controller,kustomize-controller --export
+#   flux install --components=source-controller,kustomize-controller,helm-controller --export
 # Everything local is a patch below.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -39,7 +41,7 @@ patches:
       metadata: {name: allow-webhooks, namespace: flux-system}
   # Workers have about 1.3 GiB allocatable each. The defaults allow 1 GiB per
   # controller; this repository is small, so 256 MiB is ample.
-  - target: {kind: Deployment, name: "(source|kustomize)-controller"}
+  - target: {kind: Deployment, name: "(source|kustomize|helm)-controller"}
     patch: |
       - op: replace
         path: /spec/template/spec/containers/0/resources/limits/memory
