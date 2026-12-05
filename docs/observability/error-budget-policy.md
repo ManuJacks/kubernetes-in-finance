@@ -188,3 +188,21 @@ Decisions:
    allowed by the platform owner's **Error budget exception**. The chart
    includes cluster-wide admission policies, so no freeze exception covers
    it; the reason is recorded in the change.
+4. **The freeze holds; no further overrides are proposed.** This freeze
+   has had two owner overrides in two days (audit exec on 2026-12-04, Flux
+   on 2026-12-05). A third would mean the freeze is not deciding anything.
+   The follow-through work of 2026-12-05 uses only exceptions 1 and 3 and
+   touches nothing on the API path:
+   [host memory guard](../changes/CHG-2026-12-05-host-memory-guard.md)
+   (exception 1, the cause of INC-2026-12-01),
+   [RPO unknown](../changes/CHG-2026-12-05-rpo-unknown.md) and the
+   external dead man's switch (CHG-2026-12-05-dead-mans-switch, its own
+   pull request) (exception 3, host monitoring). The reference workload
+   (CHG-2026-12-05-reference-ledger, its own pull request) is built and
+   tested in CI only. It is not deployed until the budget is at
+   least Low and the host memory budget is decided.
+   *Not decided here:* revising the objective instead of waiting. That is
+   the owner's call. The data does not force it. Counted hours run at about
+   215 per 30 days against the 280 the thresholds assume, which is inside
+   the 25% band ([alert review 2026-12-05](../monitoring/alert-reviews/2026-12-05.md),
+   Finding 5).

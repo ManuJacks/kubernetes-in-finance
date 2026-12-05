@@ -1,0 +1,3 @@
+# {{ ansible_managed }}
+# Role host-memory-guard (CHG-2026-12-05-host-memory-guard).
+EARLYOOM_ARGS="-r {{ host_memory_guard_report_interval }} -m {{ host_memory_guard_mem_percent }} -s {{ host_memory_guard_swap_percent }} --prefer {{ host_memory_guard_prefer }} --avoid {{ host_memory_guard_avoid }}"

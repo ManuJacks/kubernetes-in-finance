@@ -19,6 +19,7 @@ expect() {
 
 expect ntfy-page alertname=ApiAvailabilityFastBurn severity=page
 expect ntfy-page alertname=EtcdBackupRPOAtRisk severity=page
+expect ntfy-page alertname=EtcdBackupRPOUnknown severity=page
 expect ntfy-ticket alertname=EtcdBackupFailed severity=ticket
 expect ntfy-ticket alertname=PlatformDrillOverdue severity=ticket
 expect ntfy-page alertname=KubeNodeNotReady severity=page
