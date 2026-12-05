@@ -61,6 +61,12 @@ never came back. Nothing alerted on it. It was deleted and Helm recreated
 it. Follow-up for production-debug: the standing pod should survive a
 container-runtime restart.
 
+**Resolved by production-debug 0.5.2**
+([CHG-2026-12-05-production-debug-0.5.2](CHG-2026-12-05-production-debug-0.5.2.md)).
+The pod also expired after 1 hour by design (`activeDeadlineSeconds`), so a
+restart policy alone could not keep it. It left the chart, and is applied
+on demand with `restartPolicy: OnFailure`.
+
 ## Backout
 
 ```bash
