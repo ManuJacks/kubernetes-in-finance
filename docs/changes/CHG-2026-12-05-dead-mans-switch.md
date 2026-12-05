@@ -16,7 +16,7 @@ allows, and **changes its design**. The design change is explained below.
 | Risk | Low. One always-firing alert is added, routed only to a new topic. Alertmanager and Prometheus restart once (about 10 s). The sleep announcer delays suspend by at most 5 s. The new risk is outside the host: the alert topic URL is now also stored in GitHub (see Security) |
 | Error budget at approval | **Exhausted**, −97.2 min, 107.3 counted hours (2026-12-05 10:20Z). Allowed under freeze exception 3: host monitoring and a GitHub workflow, off the API path; backout is one step (disable the workflow) |
 | Requested by | Platform owner, 2026-12-05 ("do all 4": priority 3, the external dead man's switch); prepared by Claude |
-| Status | Approved; host side applied after CI passes (see Implementation record). The checker starts on merge |
+| Status | Approved. **Applied after merge**, from `main`, by the steps below; components verified before merge on a throwaway topic (see Implementation record) |
 
 ## Justification
 
@@ -126,4 +126,35 @@ secrets.
 
 ## Implementation record
 
-Filled in when applied.
+### Before merge, 2026-12-05 (no change to the live platform)
+
+Run against a throwaway ntfy topic (`kif-hb-test-…`), from the host:
+
+| Check | Result |
+|---|---|
+| An Alertmanager webhook payload for `Watchdog`, posted with `?template=alertmanager&priority=min&tags=heartbeat` | HTTP 200; the topic holds it with tags `["heartbeat"]` |
+| `sleep-announcer.py`, run for 6 s as the user | `systemd-inhibit --list` shows `kif-sleep-announcer … shutdown:sleep … delay`: the lock works without root. It published `resume` (`announcer started`) |
+| `deadman_check.py` against that topic | `ok: heartbeat 0 min ago` |
+| The same, after 61 s, with a 0.5-minute grace | `alert: … sent page`; the page topic received priority 5, title "Dead man's switch", tag `skull` |
+| Run again | `alert` with no second page (no repeat within 4 h) |
+| Run with the normal 45-minute grace | `ok: … sent resolved`; the page topic received "Dead man's switch: resolved", priority 3 |
+
+Not yet verified: a real suspend and wake (T6), the workflow on GitHub
+(cache, secrets, schedule), and T5.
+
+### After merge (operator)
+
+1. `ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook ansible/playbooks/13-monitoring.yml`
+   (no sudo). Then T3: heartbeats on the topic every 15 minutes, and
+   `systemctl --user status kif-sleep-announcer`.
+2. Secrets, from the host's secrets directory, never printed:
+
+   ```bash
+   S=~/.local/share/kubernetes-in-finance/monitoring/secrets
+   sed 's/?.*//' "$S/heartbeat-url" | tr -d '\n' | gh secret set KIF_HEARTBEAT_URL
+   sed 's/?.*//' "$S/ntfy-page-url" | tr -d '\n' | gh secret set KIF_PAGE_URL
+   ```
+
+3. `gh workflow run "Dead man's switch"`, then T5: `docker stop
+   kif-monitoring-alertmanager-1`, wait for the page (about 45–60 minutes),
+   `docker start` it, and wait for the resolve.

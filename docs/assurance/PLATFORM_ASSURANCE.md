@@ -90,7 +90,7 @@ Rules:
 | Workload health (kube-state-metrics) | **Proven** | [Alert review 2026-11-22](../monitoring/alert-reviews/2026-11-22.md): `KubeDeploymentReplicasUnavailable` fired on a real deployment | — |
 | Backup RPO and drill monitoring | **Tested** | `promtool` rule tests in CI; [monitoring KPIs](../monitoring/README.md) | The RPO alert itself has not fired on a real stale backup |
 | Alert delivery (Alertmanager to ntfy) | **Tested** | End-to-end injection test ([monitoring](../monitoring/README.md)) | ntfy is best-effort, with no escalation |
-| Detecting that monitoring itself has failed | **Designed** | [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md) (external dead man's switch): deferred with auto-unseal; it needs no cloud KMS and can be split out | If Prometheus or the host is down, nothing reports it |
+| Detecting that monitoring itself has failed | **Designed** | [CHG-2026-12-05-dead-mans-switch](../changes/CHG-2026-12-05-dead-mans-switch.md): built and unit-tested; heartbeat, sleep announcer and checker verified on a throwaway topic. Becomes Implemented when applied from `main` | Until then, if Prometheus or the host is down, nothing reports it. Once live: 45–60 minute detection, and both external services are best-effort |
 | Central log collection | **Not started** | — | Memory headroom (about 2 GiB on the host) limits options |
 | Distributed tracing | **Not started** | — | No workload emits traces yet; no use case |
 
