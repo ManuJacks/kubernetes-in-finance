@@ -92,6 +92,9 @@ change record explains it, open an incident record for it. This was added
 after
 [INC-2026-12-01](../incidents/INC-2026-12-01-host-memory-exhaustion.md),
 which spent 103 minutes and was found only four days later.
+`ApiAvailabilityBurnNeedsRecord` (ticket) raises it: more than 30 failed
+minutes of counted time in 24 hours. If a record already explains the
+burn, link it in the ticket and silence the alert.
 
 `tests/test_error_budget.py` enforces both rules for records dated from
 2026-11-30. A change record made during a freeze must cite exception 1, 2

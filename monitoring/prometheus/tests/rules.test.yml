@@ -11,6 +11,83 @@ rule_files:
 evaluation_interval: 30s
 
 tests:
+  # Error budget policy: over 30 failed minutes in 24 hours needs a record.
+  # 40 minutes down after an hour of health: the ticket fires.
+  - interval: 10s
+    input_series:
+      - series: 'probe_success{job="api-vip", instance="vip"}'
+        values: '1x360 0x240 1x360'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: ApiAvailabilityBurnNeedsRecord
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: ApiAvailabilityBurnNeedsRecord
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: api-vip
+              instance: vip
+            exp_annotations:
+              summary: More than 30 minutes of API failures in 24 hours; open an incident record, or link the change or incident that explains them.
+              runbook: docs/observability/error-budget-policy.md
+
+  # 20 minutes down stays under the record threshold.
+  - interval: 10s
+    input_series:
+      - series: 'probe_success{job="api-vip", instance="vip"}'
+        values: '1x360 0x120 1x360'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: ApiAvailabilityBurnNeedsRecord
+        exp_alerts: []
+
+  # Host memory: 2 GiB available and 3 GiB of swap free, steady. Under the
+  # 6 GiB reserve (ticket), but not trending to exhaustion (no page).
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_MemAvailable_bytes{job="node", instance="host"}'
+        values: '2147483648x40'
+      - series: 'node_memory_SwapFree_bytes{job="node", instance="host"}'
+        values: '3221225472x40'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: HostMemoryHeadroomLow
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: node
+              instance: host
+            exp_annotations:
+              summary: "Host host has under 6 GiB of memory and swap left; the capacity model's reserve is spent."
+              runbook: docs/architecture/capacity-model.md
+      - eval_time: 30m
+        alertname: HostMemoryExhaustionPredicted
+        exp_alerts: []
+
+  # INC-2026-12-01 shape: swap gone, available memory falling 64 MiB a
+  # minute from 4 GiB. Under 3 GiB after 16 minutes, then 5 minutes of "for".
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_MemAvailable_bytes{job="node", instance="host"}'
+        values: '4294967296-67108864x40'
+      - series: 'node_memory_SwapFree_bytes{job="node", instance="host"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: HostMemoryExhaustionPredicted
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: HostMemoryExhaustionPredicted
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              job: node
+              instance: host
+            exp_annotations:
+              summary: Host host will run out of memory and swap within the hour at the current trend.
+              runbook: docs/architecture/capacity-model.md
+
   # A 10-minute total outage after an hour of health pages via the fast burn.
   - interval: 10s
     input_series:

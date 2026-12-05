@@ -82,3 +82,39 @@ groups:
         annotations:
           summary: "Root filesystem on {{ $labels.instance }} is above 90% full; immediate disk exhaustion risk."
           runbook: docs/monitoring/README.md
+
+  # Host memory capacity (docs/architecture/capacity-model.md). On a laptop-
+  # class host the VMs and the desktop share RAM and swap, so the measure is
+  # headroom: MemAvailable + SwapFree. INC-2026-12-01: the existing >95% page
+  # fired at 16:10, 7 minutes after the OOM kill; backtested on that day,
+  # ExhaustionPredicted pages at 15:37 and HeadroomLow tickets at 14:59.
+  - name: host-capacity
+    rules:
+      - record: host:memory_headroom_bytes
+        expr: node_memory_MemAvailable_bytes{job="node"} + node_memory_SwapFree_bytes{job="node"}
+
+      # Below the capacity model's 6 GiB reserve. earlyoom acts at about 4 GiB
+      # (10% of RAM and 10% of swap free), so this comes first.
+      - alert: HostMemoryHeadroomLow
+        expr: host:memory_headroom_bytes < 6 * 2^30
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Host {{ $labels.instance }} has under 6 GiB of memory and swap left; the capacity model's reserve is spent."
+          runbook: docs/architecture/capacity-model.md
+
+      # Exhaustion within the hour at the last 30 minutes' trend, and already
+      # under 3 GiB, so ordinary swings on a large swap do not page.
+      # Backtested 2026-11-22..12-05: 3 pages, all real exhaustion trends.
+      - alert: HostMemoryExhaustionPredicted
+        expr: |
+          predict_linear(host:memory_headroom_bytes[30m], 3600) < 0
+          and
+          host:memory_headroom_bytes < 3 * 2^30
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "Host {{ $labels.instance }} will run out of memory and swap within the hour at the current trend."
+          runbook: docs/architecture/capacity-model.md
