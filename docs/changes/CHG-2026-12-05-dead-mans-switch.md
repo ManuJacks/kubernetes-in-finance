@@ -181,3 +181,11 @@ Actions enabled, the workflow active and the same file on `development` and
 `main`. The cron moved off the top of the hour (`3-59/10`), which GitHub
 warns is when scheduled runs are delayed or dropped; the edit also makes
 GitHub register the schedule again.
+
+Done when `gh run list --workflow dead-mans-switch.yml` shows runs with
+event `schedule`. **If none appear by 2026-12-06 22:00 UTC** (a day after the
+change reached `development`), GitHub's scheduler is not a dependable
+checker for this account. The switch then needs another checker (for
+example the original healthchecks.io design, CHG-2026-11-29), and the choice
+goes back to the platform owner. Until then the switch runs only when
+dispatched.
