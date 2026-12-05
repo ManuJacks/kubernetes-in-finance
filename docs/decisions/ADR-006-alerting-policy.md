@@ -146,6 +146,14 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `VaultUnavailable` | page | Same impact as sealed; the cause differs |
 | `VaultProbeAbsent` | ticket | Monitoring gap, no impact yet |
 | `VaultCertificateExpiringSoon` | ticket | Two weeks to rotate; impact only at expiry |
+| `ProductionDebugToolCallsFailing` | page | The incident responder's AI tools are failing now: budget burning at 14.4x ([CHG-2026-12-05](../changes/CHG-2026-12-05-production-debug-slo.md)) |
+| `ProductionDebugSessionNearDeadline` | page | Data loss imminent: the incident session's record is deleted at its deadline unless closed |
+| `ProductionDebugToolCallsErodingBudget` | ticket | Slow erosion; the session still works |
+| `ProductionDebugToolCallsSlow` | ticket | Degraded but answering |
+| `ProductionDebugErrorBudgetExhausted` | ticket | A decision, not an emergency: production-debug's error budget policy applies |
+| `ProductionDebugAIRateLimited` | ticket | The limit is already protecting the cluster; a human should look at the AI's loop |
+| `ProductionDebugMetricsDown` | ticket | Monitoring blind spot |
+| `ProductionDebugLogDamaged` | ticket | Evidence quality; nothing is failing now |
 
 ## Consequences
 

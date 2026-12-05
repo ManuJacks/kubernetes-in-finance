@@ -47,13 +47,24 @@ def test_baseline_denies_everything_but_dns_outside_kube_system():
     assert ports == {("53", "UDP"), ("53", "TCP")}
 
 
+# The one documented exception (ADR-008, CHG-2026-12-05-production-debug-slo):
+# the API server's pod-proxy traffic reaches pods from the control planes'
+# Cilium router addresses, which Cilium identifies as remote-node. That
+# policy may use remote-node inbound, to one pod's metrics port only.
+REMOTE_NODE_EXCEPTION = ("debug-system", "production-debug-mcp-metrics-from-api")
+
+
 def test_no_policy_opens_a_broad_path():
     broad_entities = {"world", "all", "cluster", "host", "remote-node"}
     for p in policies():
+        name = (p["metadata"].get("namespace"), p["metadata"]["name"])
         for direction in ("ingress", "egress"):
             for rule in p["spec"].get(direction, []):
                 ents = set(rule.get("toEntities", []) + rule.get("fromEntities", []))
-                assert not ents & broad_entities, f"{p['metadata']['name']}: broad entity {ents & broad_entities}"
+                allowed = {"remote-node"} if name == REMOTE_NODE_EXCEPTION and direction == "ingress" else set()
+                assert not ents & (broad_entities - allowed), f"{p['metadata']['name']}: broad entity {ents & broad_entities}"
+                if ents & allowed:
+                    assert rule["toPorts"] == [{"ports": [{"port": "9464", "protocol": "TCP"}]}], "remote-node only to the metrics port"
                 for cidr in rule.get("toCIDR", []) + rule.get("fromCIDR", []):
                     assert cidr.endswith("/32"), f"{p['metadata']['name']}: CIDR {cidr} wider than one host"
                 assert "toCIDRSet" not in rule and "fromCIDRSet" not in rule
@@ -95,9 +106,30 @@ def test_tenant_vault_egress_is_opt_in_and_one_host():
 
 def test_debug_system_allows_one_destination_per_workload():
     pols = {p["metadata"]["name"]: p for p in policies() if p["metadata"].get("namespace") == "debug-system"}
-    assert set(pols) == {"grant-reaper-to-api", "production-debug-to-api", "vault-smoke-to-vault"}
-    for p in pols.values():
-        assert "ingress" not in p["spec"], "nothing may connect into debug-system"
+    metrics = "production-debug-mcp-metrics-from-api"
+    assert set(pols) == {
+        "grant-reaper-to-api",
+        "production-debug-to-api",
+        "vault-smoke-to-vault",
+        metrics,
+    }
+    # The one way in: the API server (the host Prometheus's pod proxy) to the
+    # incident MCP pod's metrics port. CHG-2026-12-05-production-debug-slo.
+    assert pols[metrics]["spec"]["endpointSelector"]["matchLabels"] == {
+        "app.kubernetes.io/name": "production-debug",
+        "app.kubernetes.io/component": "mcp",
+    }
+    assert pols[metrics]["spec"]["ingress"] == [
+        {
+            "fromEntities": ["kube-apiserver", "remote-node"],
+            "toPorts": [{"ports": [{"port": "9464", "protocol": "TCP"}]}],
+        }
+    ]
+    assert "egress" not in pols[metrics]["spec"]
+    for name, p in pols.items():
+        if name == metrics:
+            continue
+        assert "ingress" not in p["spec"], "nothing else may connect into debug-system"
         assert len(p["spec"]["egress"]) == 1
     for name in ("grant-reaper-to-api", "production-debug-to-api"):
         assert pols[name]["spec"]["egress"][0]["toEntities"] == ["kube-apiserver"]

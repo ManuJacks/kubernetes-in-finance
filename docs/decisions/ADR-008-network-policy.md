@@ -40,7 +40,7 @@ network rather than authenticating callers.
 | Zone | Namespaces | Policy |
 |---|---|---|
 | Workloads | `app-team-*` | Reach their own namespace only |
-| Security | `debug-system` | One named destination per workload; nothing in |
+| Security | `debug-system` | One named destination per workload; nothing in, except the API server to the incident MCP pod's metrics port ([CHG-2026-12-05](../changes/CHG-2026-12-05-production-debug-slo.md)) |
 | Platform | `kube-system` | Not yet: phase 2 |
 | Everything else | `default`, `kif-jenkins-throwaway` and any new namespace | Default deny |
 
@@ -58,6 +58,15 @@ network rather than authenticating callers.
      allow the grant reaper and the production-debug pods to reach the API
      (`toEntities: kube-apiserver`, port 6443), and the Vault smoke test to
      reach Vault (`toCIDR` the one host address, port 8200).
+   - The one ingress allow in `debug-system`: the API server to the
+     production-debug incident MCP pod on port 9464, its metrics port, for
+     the host Prometheus's scrape through the pod proxy. That traffic
+     arrives from the control planes' Cilium router addresses, which Cilium
+     identifies as `remote-node`, so the rule allows `kube-apiserver` and
+     `remote-node`, to that port only. It is the single exception to the
+     broad-entity guardrail; selecting control-plane nodes alone would need
+     Cilium's node-selector labels (an agent restart on every node)
+     (CHG-2026-12-05-production-debug-slo).
 3. **Drops are silent** (`policy-deny-response: none`, unchanged), and they
    are diagnosed with Hubble policy verdicts, not with error responses.
 
