@@ -1,0 +1,38 @@
+---
+# The release lives in kube-system: the chart refuses a namespace it creates
+# (debug-system, debug-operator, debug-inspector). Uninstall keeps
+# debug-system and debug-operator, so it never deletes an open session.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: production-debug
+  namespace: flux-system
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: production-debug
+  releaseName: production-debug
+  targetNamespace: kube-system
+  storageNamespace: kube-system
+  interval: 10m
+  timeout: 5m
+  install:
+    remediation:
+      retries: 0     # a failed install stays visible; it is not retried blind
+  upgrade:
+    remediation:
+      retries: 1
+      remediateLastFailure: true   # roll back a failed upgrade
+  # Put back hand edits to the chart's objects, as Flux does for the rest.
+  driftDetection:
+    mode: enabled
+  values:
+    environment: lab
+    image:
+      tag: "0.5.2"
+      digest: sha256:5550a00ae0676e96913a1abc4872588ac74e44915b8f6ba268cc40d0c0778d36
+    breakglass:
+      enabled: true
+    labEgress:
+      enabled: true
+      cidr: 10.97.0.1/32

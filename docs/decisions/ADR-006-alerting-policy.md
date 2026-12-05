@@ -146,6 +146,17 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `VaultUnavailable` | page | Same impact as sealed; the cause differs |
 | `VaultProbeAbsent` | ticket | Monitoring gap, no impact yet |
 | `VaultCertificateExpiringSoon` | ticket | Two weeks to rotate; impact only at expiry |
+| `ProductionDebugToolCallsFailing` | page | The incident responder's AI tools are failing now: budget burning at 14.4x ([CHG-2026-12-05](../changes/CHG-2026-12-05-production-debug-slo.md)) |
+| `ProductionDebugSessionNearDeadline` | page | Data loss imminent: the incident session's record is deleted at its deadline unless closed |
+| `ProductionDebugToolCallsErodingBudget` | ticket | Slow erosion; the session still works |
+| `ProductionDebugToolCallsSlow` | ticket | Degraded but answering |
+| `ProductionDebugErrorBudgetExhausted` | ticket | A decision, not an emergency: production-debug's error budget policy applies |
+| `ProductionDebugAIRateLimited` | ticket | The limit is already protecting the cluster; a human should look at the AI's loop |
+| `ProductionDebugMetricsDown` | ticket | Monitoring blind spot |
+| `ProductionDebugLogDamaged` | ticket | Evidence quality; nothing is failing now |
+| `CIBuildFailing` | ticket | Engineers are blocked, but production keeps serving; the notification still reaches the phone ([CHG-2026-12-05-ci-detection](../changes/CHG-2026-12-05-ci-detection.md)) |
+| `KubeShortLivedPodImagePullFailed` | ticket | The cause behind a failing CI build or Job; same urgency as the build |
+| `JenkinsMetricsDown` | ticket | Monitoring blind spot |
 
 ## Consequences
 
@@ -153,6 +164,14 @@ severity, inhibit, or deletion) recorded in the review. Process:
   addition to the SLO and RPO pages. The review measures whether that is
   sustainable for one person.
 - New alerts cannot merge without a test, a runbook and an inventory entry.
+- **CI detection gap, found and closed on 2026-12-05.** Nothing alerted on
+  failing CI builds: `KubeContainerImagePullFailing` cannot see Jenkins
+  agent pods, which live about a minute. `CIBuildFailing` (build results,
+  through the Jenkins Prometheus plugin) and `KubeShortLivedPodImagePullFailed`
+  now cover it
+  ([CHG-2026-12-05-ci-detection](../changes/CHG-2026-12-05-ci-detection.md)).
+  Both are tickets: CI being down blocks engineers but does not stop
+  production serving.
 - `ntfy` remains best-effort, with no escalation or acknowledgement
   ([monitoring](../monitoring/README.md)); this policy decides what is
   urgent, not how reliably it is delivered.

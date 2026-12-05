@@ -1,0 +1,23 @@
+---
+# The chart, by digest, and only if the production-debug release workflow
+# signed it (keyless, a version tag). An unsigned or re-signed chart is not
+# fetched, so nothing is installed from it.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: production-debug
+  namespace: flux-system
+spec:
+  url: oci://ghcr.io/manujacks/charts/production-debug
+  ref:
+    # 0.5.2
+    digest: sha256:01ca7997c6114a1bebd737468ee586be5405b36f256c5941f666b7b982f353aa
+  interval: 30m
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+  verify:
+    provider: cosign
+    matchOIDCIdentity:
+      - issuer: ^https://token\.actions\.githubusercontent\.com$
+        subject: ^https://github\.com/ManuJacks/production-debug/\.github/workflows/publish-container\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$

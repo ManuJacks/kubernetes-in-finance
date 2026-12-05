@@ -1,0 +1,52 @@
+---
+# CI detection (CHG-2026-12-05-ci-detection). Found by production-debug's
+# first timed rehearsal: a registry fault broke every Jenkins build and no
+# alert fired for 10 minutes. Jenkins deletes an agent pod about a minute
+# after a failed pull, before KubeContainerImagePullFailing's 5 minutes pass.
+#
+# Two layers:
+# - the symptom: a job's latest build failed or was aborted (Jenkins
+#   Prometheus plugin, job "jenkins");
+# - the cause the 5-minute rule cannot see: a pod that failed to pull its
+#   image and is already gone (kube-state-metrics).
+# Triage: docs/runbooks/ci-jenkins.md
+groups:
+  - name: ci
+    rules:
+      # Without this, CIBuildFailing goes silent when the scrape fails.
+      - alert: JenkinsMetricsDown
+        expr: up{job="jenkins"} == 0
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: Jenkins metrics cannot be scraped; CI build failures are not detected.
+          runbook: docs/runbooks/ci-jenkins.md
+
+      # Jenkins build results: 0 success, 1 unstable, 2 failure, 3 not built,
+      # 4 aborted. Fires at once and stays until a build of the job succeeds.
+      - alert: CIBuildFailing
+        expr: |
+          max by (jenkins_job) (default_jenkins_builds_last_build_result_ordinal) == 2
+          or
+          max by (jenkins_job) (default_jenkins_builds_last_build_result_ordinal) == 4
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'Jenkins job {{ $labels.jenkins_job }}: the latest build did not succeed (result {{ $value }}: 2 failed, 4 aborted).'
+          runbook: docs/runbooks/ci-jenkins.md
+
+      # A pod that hit a pull error in the last 10 minutes and no longer
+      # exists: a CI agent, a Job's pod. While the pod exists,
+      # KubeContainerImagePullFailing covers it.
+      - alert: KubeShortLivedPodImagePullFailed
+        expr: |
+          max by (namespace, pod, container) (
+            max_over_time(kube_pod_container_status_waiting_reason{reason=~"ErrImagePull|ImagePullBackOff"}[10m])
+          ) == 1
+          unless on (namespace, pod) kube_pod_info
+        labels:
+          severity: ticket
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.pod }} failed to pull its image for {{ $labels.container }} and is gone.'
+          runbook: docs/runbooks/ci-jenkins.md

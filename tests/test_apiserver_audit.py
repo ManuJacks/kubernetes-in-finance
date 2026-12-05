@@ -74,6 +74,49 @@ def test_diagnostic_identity_is_recorded():
     assert "system:serviceaccount:debug-system:prod-debug-sa" in users
 
 
+def level_for(user, verb, resource, group=""):
+    """The level of the first rule that matches, as the API server picks it."""
+    for rule in policy()["rules"]:
+        if "users" in rule and user not in rule["users"]:
+            continue
+        if "verbs" in rule and verb not in rule["verbs"]:
+            continue
+        if "nonResourceURLs" in rule:
+            continue
+        if "resources" in rule and not any(
+            res.get("group", "") == group
+            and ("resources" not in res or resource in res["resources"])
+            for res in rule["resources"]
+        ):
+            continue
+        return rule["level"]
+    return "None"
+
+
+def test_interactive_access_is_recorded_whatever_the_verb():
+    # kubectl 1.30+ uses WebSockets: exec, attach and port-forward arrive as
+    # GET. The older SPDY transport sent them as POST (create).
+    for sub in ("pods/exec", "pods/attach", "pods/portforward"):
+        for verb in ("get", "create"):
+            assert level_for("kubernetes-admin", verb, sub) == "Metadata", (sub, verb)
+
+
+def test_incident_operator_identity_is_recorded():
+    operator = "system:serviceaccount:debug-operator:prod-debug-operator"
+    assert level_for(operator, "get", "pods") == "Metadata"
+    assert level_for(operator, "list", "nodes") == "Metadata"
+    # Its access changes are still recorded in full, and Secrets never are.
+    assert level_for(operator, "create", "rolebindings", "rbac.authorization.k8s.io") == (
+        "RequestResponse"
+    )
+    assert level_for(operator, "get", "secrets") == "Metadata"
+
+
+def test_routine_reads_by_others_stay_unrecorded():
+    assert level_for("system:node:w1", "get", "pods") == "None"
+    assert level_for("system:kube-scheduler", "list", "nodes") == "None"
+
+
 def test_policy_ends_with_a_catch_all():
     last = policy()["rules"][-1]
     assert last == {"level": "None"}
