@@ -130,10 +130,12 @@ def test_every_alert_has_a_runbook_that_exists():
 
 def test_every_alert_has_a_promtool_test_that_fires_it():
     """ADR-006: an alert nobody has seen fire may never fire."""
-    tests = yaml.safe_load(read(MON, "prometheus", "tests", "rules.test.yml"))
+    tests_dir = os.path.join(MON, "prometheus", "tests")
     fired = {
         case["alertname"]
-        for group in tests["tests"]
+        for fname in sorted(os.listdir(tests_dir))
+        if fname.endswith(".yml")
+        for group in yaml.safe_load(read(tests_dir, fname))["tests"]
         for case in group.get("alert_rule_test", [])
         if case.get("exp_alerts")
     }

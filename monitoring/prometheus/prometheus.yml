@@ -124,3 +124,35 @@ scrape_configs:
     relabel_configs:
       - target_label: instance
         replacement: kube-state-metrics
+
+  # production-debug incident sessions (CHG-2026-12-05-production-debug-slo):
+  # the MCP pod's metrics container, through the API server pod proxy. The
+  # pod exists only during a session, so it is discovered, not listed:
+  # between incidents this job has no targets. SLO: production-debug
+  # docs/SLO.md; rules in rules/production-debug.yml.
+  - job_name: production-debug-mcp
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    scheme: https
+    tls_config: *cluster_tls
+    kubernetes_sd_configs:
+      - role: pod
+        api_server: https://10.97.3.100:6443
+        tls_config: *cluster_tls
+        namespaces:
+          names: [debug-system]
+        selectors:
+          - role: pod
+            label: app.kubernetes.io/component=mcp
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        regex: metrics
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_name, __meta_kubernetes_pod_container_port_number]
+        regex: (.+);(.+)
+        target_label: __metrics_path__
+        replacement: /api/v1/namespaces/debug-system/pods/${1}:${2}/proxy/metrics
+      - target_label: __address__
+        replacement: 10.97.3.100:6443
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: instance

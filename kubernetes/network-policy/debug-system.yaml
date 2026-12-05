@@ -1,5 +1,7 @@
 # Security zone: debug-system (ADR-008). On top of the cluster-wide default
-# deny, each workload gets exactly the egress it needs. Nothing is allowed in.
+# deny, each workload gets exactly the egress it needs. Nothing is allowed in,
+# except the API server to the incident MCP pod's metrics port (below), for
+# the host Prometheus's scrape through the pod proxy.
 #
 # Pods are selected by label. Creating a pod in debug-system is itself a
 # privileged action (RBAC, and production-debug's admission policy), so a
@@ -66,4 +68,36 @@ spec:
       toPorts:
         - ports:
             - port: "8200"
+              protocol: TCP
+---
+# production-debug incident MCP pod: its `metrics` container serves
+# Prometheus metrics on 9464 (production-debug docs/SLO.md). The host
+# Prometheus reaches it only through the API server's pod proxy.
+# The API server runs on the control planes' host network, and its traffic
+# to a pod on another node arrives from that node's Cilium router address:
+# Cilium identifies it as remote-node, not kube-apiserver (seen in
+# `cilium-dbg monitor` drops, 2026-12-05). Selecting only control-plane
+# nodes would need enable-node-selector-labels, a restart of every agent.
+# So remote-node is allowed, to this one port of this one pod: node-level
+# processes, already privileged on their node, could read non-secret
+# counters. The one exception to "no broad entities" (ADR-008).
+# CHG-2026-12-05-production-debug-slo.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: production-debug-mcp-metrics-from-api
+  namespace: debug-system
+  labels:
+    app.kubernetes.io/part-of: kif-network-policy
+spec:
+  description: "The API server may scrape the incident MCP pod's metrics port, nothing else may connect."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: production-debug
+      app.kubernetes.io/component: mcp
+  ingress:
+    - fromEntities: ["kube-apiserver", "remote-node"]
+      toPorts:
+        - ports:
+            - port: "9464"
               protocol: TCP
