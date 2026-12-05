@@ -16,7 +16,7 @@ found it (Finding 1).
 | Priority | **4 - Low (Sev 4)** by the severity matrix. Lab platform: no customers or business services exist |
 | Detected by | `EtcdBackupCollectorStale` (ticket) from 11-25 about 04:20 UTC, and `EtcdBackupRPOAtRisk` (page): 11 episodes from 11-25 07:28 to 11-28 02:10 UTC, one per awake period |
 | Caused by | The collector stopped writing its metrics file (why is not established). node_exporter kept serving the last file, so the newest-snapshot timestamp froze and its age grew |
-| Resolution code | The collector resumed at about 11-28 02:20 UTC. No record says what restarted it |
+| Resolution code | The collector resumed at 11-28 02:08 UTC, when the owner applied the monitoring playbook for the Vault alerts (`d379fa1`) and the stack restarted. A side effect, not a fix: nobody had acted on the pages |
 | Error budget consumed | 0 minutes: not on the API path. The policy did not exist yet (it starts 2026-11-30) |
 
 ## Description (business impact)
@@ -35,8 +35,10 @@ restore was needed in that time.
 | 11-25 ~04:10 | The collector's last report (`etcd_backup_collector_last_run_timestamp_seconds`). From here every etcd backup metric is a frozen copy | fact | Prometheus |
 | 11-25 07:28 | First `EtcdBackupRPOAtRisk` page; the "age" is the time since the frozen timestamp | fact | `ALERTS` |
 | 11-25 to 11-28 | The collector age grows to 226,294 s (62.9 h) at 11-27 19:00. The snapshot count shows 137 throughout. Pages in each awake period | fact | Prometheus |
-| 11-28 ~02:20 | The collector reports again. The newest snapshot is 18 minutes old, and the store holds 167 snapshots | fact | Prometheus |
-| 11-28 02:20 | The backups probably ran on schedule throughout; the measurement, not the backups, stopped | inference | the snapshot count against 3 nodes × hourly × 3-day retention |
+| 11-27 20:18 to 11-28 00:01 | Host suspended. The collector is still frozen after the resume, so a suspend and resume did not clear the hang | fact | gap in `count(up)` |
+| 11-28 02:06 | Prometheus restarts (`process_start_time_seconds`); the new Vault probe reports from 02:07. The monitoring playbook was applied for `d379fa1` ("page when Vault is sealed or down", committed 21:08 EST, 02:08 UTC) | fact | Prometheus, git |
+| 11-28 02:08 | The collector reports again (`etcd_backup_collector_last_run_timestamp_seconds`). The newest snapshot is 18 minutes old, and the store holds 167 snapshots | fact | Prometheus |
+| 11-28 02:08 | The backups probably ran on schedule throughout; the measurement, not the backups, stopped | inference | the snapshot count against 3 nodes × hourly × 3-day retention |
 | 2026-12-05 | Container `kif-monitoring-etcd-backup-collector-1`: restart policy `unless-stopped`, 0 restarts. A script that exited would have been restarted. So the script most likely hung, or the container was stopped and started by hand | inference | `docker inspect` |
 
 ## Cause
@@ -71,8 +73,8 @@ gone (it was recreated on 2026-12-05).
 | 1 | `EtcdBackupRPOAtRisk` fires only while the collector is fresh. A new page, `EtcdBackupRPOUnknown`, fires when it has been silent for 90 minutes. A `promtool` test replays this incident | Platform Engineering | Done in this change ([CHG-2026-12-05-rpo-unknown](../changes/CHG-2026-12-05-rpo-unknown.md)); live after the monitoring play is run |
 | 2 | Correct the assurance table row on RPO monitoring | Platform Engineering | Done in this change |
 | 3 | The alert review also counts "actionable pages that got an action", so ignored pages show up within two weeks | Platform Engineering | Done in this change ([procedure](../monitoring/alert-review.md)) |
-| 4 | Make the collector unable to hang silently: bound each pass with `timeout`, and exit non-zero so Docker restarts it | Platform Engineering | Open: needs to know where it hung. Revisit if `EtcdBackupRPOUnknown` fires |
-| 5 | The platform owner says what was done around 11-28 02:20 UTC, if they recall it | Platform owner | Open |
+| 4 | Make the collector unable to hang silently: bound each pass with `timeout`, and exit non-zero so Docker restarts it | Platform Engineering | Open: needs to know where it hung. Revisit if `EtcdBackupRPOUnknown` fires. Action 5 supports the hang theory: a container restart cleared it, and a suspend and resume did not |
+| 5 | The platform owner says what was done around 11-28 02:20 UTC, if they recall it | Platform owner | **Done 2026-12-05.** The owner recalled suspending the host several times that day. The data shows the restart was not a suspend: the host slept from 20:18 to 00:01 UTC with the collector still frozen afterwards. At 02:06 UTC the monitoring stack was restarted to apply the Vault alerts, and the collector came back at 02:08 |
 
 ## Evidence
 
