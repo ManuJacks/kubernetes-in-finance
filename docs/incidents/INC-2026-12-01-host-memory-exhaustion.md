@@ -75,9 +75,9 @@ an inference.
 
 | # | Action | Owner | State |
 |---|---|---|---|
-| 1 | Unseal Vault (three shares) | Platform owner | Open |
-| 2 | Decide the host's memory budget: what may run beside the VMs, or smaller VMs | Platform owner | Open, under PRB-2026-11-22-hypervisor-spof |
-| 3 | Every incident record cites its budget burn, and an unexplained burn of more than 30 minutes gets a record: added to the [error budget policy](../observability/error-budget-policy.md) on 2026-12-05 | Platform Engineering | Done |
+| 1 | Unseal Vault (three shares) | Platform owner | **Done 2026-12-05**, four days after the reset. The overdue restore drill then passed, 6/6 in 115 s ([results](../runbooks/vault-restore-drill.md#results)) |
+| 2 | Decide the host's memory budget: what may run beside the VMs, or smaller VMs | Platform owner | **Open; mitigated.** The owner installed earlyoom on 2026-12-02. It kills the browser and Teams first and never the VMs. Put into code by [CHG-2026-12-05-host-memory-guard](../changes/CHG-2026-12-05-host-memory-guard.md). **Budget decided 2026-12-05:** the [capacity model](../architecture/capacity-model.md) caps the platform VMs at 10.5 GiB, keeps a 6 GiB reserve of memory and swap (`HostMemoryHeadroomLow`), and pages when exhaustion is due within the hour (`HostMemoryExhaustionPredicted`, which would have paged 27 minutes before this OOM kill) |
+| 3 | Every incident record cites its budget burn, and an unexplained burn of more than 30 minutes gets a record: added to the [error budget policy](../observability/error-budget-policy.md) on 2026-12-05, and alerted on by `ApiAvailabilityBurnNeedsRecord` (CHG-2026-12-05-host-capacity) | Platform Engineering | Done |
 
 ## Evidence
 

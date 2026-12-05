@@ -109,8 +109,10 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `ApiAvailabilitySlowBurn` | page | Users affected: 5% of the budget in 6 hours |
 | `ApiAvailabilityBudgetErosion` | ticket | Slow erosion over 3 days; no immediate harm |
 | `ApiAvailabilityBudgetExhausted` | ticket | A decision, not an emergency: the [error budget policy](../observability/error-budget-policy.md)'s freeze applies |
+| `ApiAvailabilityBurnNeedsRecord` | ticket | Over 30 minutes lost in 24 hours: the error budget policy requires a record ([INC-2026-12-01](../incidents/INC-2026-12-01-host-memory-exhaustion.md) had none for four days) |
 | `ApiAvailabilityProbeAbsent` | ticket | Monitoring blind spot |
-| `EtcdBackupRPOAtRisk` | page | Data-loss objective already breached |
+| `EtcdBackupRPOAtRisk` | page | Data-loss objective already breached (only while the collector is fresh) |
+| `EtcdBackupRPOUnknown` | page | Collector silent 90 minutes: whether the data-loss objective holds is unknown ([INC-2026-11-25](../incidents/INC-2026-11-25-etcd-backup-monitoring-blind.md)) |
 | `EtcdBackupMissing` | page | No restore possible |
 | `EtcdBackupFailed` | ticket | One failed attempt; the next is within an hour and RPO still holds |
 | `EtcdBackupNodeStale` | ticket | Other nodes still back up |
@@ -121,7 +123,8 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `WorkloadRecoveryObjectiveMissed` | ticket | Recovery evidence, not a live failure |
 | `NodeLossAlertNotVerified` | ticket | A page may be broken, but nothing is failing now |
 | `WorkloadRecoveryDrillOverdue` | ticket | Recovery evidence is stale |
-| `AlertmanagerDown` | ticket | Cannot page about itself; visible in Grafana |
+| `AlertmanagerDown` | ticket | Cannot page about itself; visible in Grafana. The external dead man's switch pages for it from outside |
+| `Watchdog` | heartbeat | Always firing; routed only to the heartbeat topic of the external dead man's switch ([CHG-2026-12-05-dead-mans-switch](../changes/CHG-2026-12-05-dead-mans-switch.md)). Never reaches a person |
 | `AlertNotificationsFailing` | ticket | Delivery degraded; visible in Grafana |
 | `KubeStateMetricsDown` | ticket | Monitoring blind spot |
 | `KubeNodeNotReady` | page | Redundancy gone; the next failure is an outage |
@@ -138,6 +141,8 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `TenantQuotaNearlyFull` | ticket | A tenant's next deploy may be rejected; not urgent until it is ([ADR-010](ADR-010-golden-path-onboarding.md)) |
 | `NodeMemoryPressureWarning` | ticket | Headroom shrinking |
 | `NodeMemoryPressureCritical` | page | OOM evictions imminent |
+| `HostMemoryHeadroomLow` | ticket | The host's memory reserve is spent; nothing fails yet ([capacity model](../architecture/capacity-model.md)) |
+| `HostMemoryExhaustionPredicted` | page | Host memory and swap run out within the hour; the VMs are the next to go (INC-2026-12-01) |
 | `NodeCpuHighUtilizationWarning` | ticket | Headroom shrinking |
 | `NodeCpuSaturatedCritical` | page | Control-plane starvation risk |
 | `NodeDiskSpaceFillingFast` | ticket | Headroom shrinking |
