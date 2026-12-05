@@ -14,7 +14,10 @@ name: Dead man's switch
 
 "on":
   schedule:
-    - cron: "*/10 * * * *"
+    # Off the top of the hour, which GitHub warns is its busiest time for
+    # schedules (delayed or dropped runs). No scheduled run happened in the
+    # first 1h45m with "*/10" (CHG-2026-12-05-dead-mans-switch).
+    - cron: "3-59/10 * * * *"
   workflow_dispatch:
 
 permissions:
