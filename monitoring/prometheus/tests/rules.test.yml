@@ -161,6 +161,18 @@ tests:
               summary: The etcd backup metrics collector has not reported for 10 minutes; RPO is not being measured.
               runbook: docs/runbooks/etcd-backup-restore.md
 
+  # Dead man's switch heartbeat: always firing, with no input at all.
+  - interval: 1m
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: Watchdog
+        exp_alerts:
+          - exp_labels:
+              severity: heartbeat
+            exp_annotations:
+              summary: Heartbeat for the external dead man's switch; always firing by design.
+              runbook: docs/monitoring/README.md
+
   # Drills: a failed drill and an overdue drill both raise tickets.
   - interval: 5m
     input_series:

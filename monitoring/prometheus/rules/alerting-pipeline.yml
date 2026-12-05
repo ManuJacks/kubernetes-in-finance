@@ -1,10 +1,20 @@
 ---
 # Alerts about the alerting path itself. These are visible in Prometheus and
-# Grafana even when delivery is what is broken. Prometheus failing entirely
-# is not detected here: that needs an external dead man's switch.
+# Grafana even when delivery is what is broken. Prometheus, Alertmanager or
+# the host failing entirely is detected outside the host: Watchdog below is
+# the heartbeat of the dead man's switch (CHG-2026-12-05-dead-mans-switch).
 groups:
   - name: alerting-pipeline
     rules:
+      # Always firing. Alertmanager routes it to the heartbeat topic only.
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: heartbeat
+        annotations:
+          summary: Heartbeat for the external dead man's switch; always firing by design.
+          runbook: docs/monitoring/README.md
+
       - alert: AlertmanagerDown
         expr: up{job="alertmanager"} == 0 or absent(up{job="alertmanager"})
         for: 5m
