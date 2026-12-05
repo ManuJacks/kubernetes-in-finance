@@ -11,6 +11,7 @@ Written with the production-debug Change template
 | Configuration items | `/etc/kubernetes/audit/policy.yaml` on `tf-ha-control1..3` |
 | Implemented by | Ansible `15-apiserver-audit.yml`, role `apiserver-audit` (unchanged); the policy checksum annotation makes each API server restart once |
 | Risk | Moderate, as CHG-2026-11-27: each API server restarts once, one node at a time, stop on first failure. Volume grows by the operator identity's requests during incident sessions and by exec sessions |
+| Error budget at approval | **Exhausted**, −103.1 min, 97.6 counted hours (2026-12-04 19:42Z). **Error budget exception** (platform owner override): this change restarts all three API servers, which is on the API path, so no freeze exception covers it. The platform owner approved it in session on 2026-12-04 (Status row). Reason: operator `exec` into incident-session pods was not audited, a gap in the record of privileged access. Recorded retroactively on 2026-12-05; the record did not state the budget when written |
 | Status | **Implemented 2026-12-04 19:42–19:45 UTC** (approved by the operator in session) |
 
 ## Justification
