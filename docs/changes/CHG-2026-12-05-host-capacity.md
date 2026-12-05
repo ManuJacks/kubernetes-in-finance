@@ -12,7 +12,7 @@ Written with the production-debug Change template
 | Implemented by | Ansible `13-monitoring.yml` (role `monitoring`, unchanged), run by the platform owner after merge together with the post-merge steps of #39 and #41 |
 | Risk | Low. Two recording rules and three alerts are added; nothing is removed or loosened. Prometheus and Alertmanager restart once (about 10 s without scrapes). New page: `HostMemoryExhaustionPredicted`, backtested at 3 pages in 13 days, all real exhaustion trends |
 | Error budget at approval | **Exhausted**, −103.6 min, 97.1 counted hours (2026-12-05 19:41Z). Allowed under freeze exceptions 1 and 3: it addresses what spent the budget (INC-2026-12-01: host memory exhaustion, then an unrecorded burn), and it changes host Prometheus only, off the API path; backout is reverting the rule files and rerunning the play |
-| Status | Approved by the platform owner on 2026-12-05 ("close gaps 1 and 2 right now") |
+| Status | **Implemented 2026-12-05 20:07 UTC** (`13-monitoring.yml`, run by the platform owner). Approved by the owner the same day ("close gaps 1 and 2 right now") |
 
 ## Why
 
@@ -45,7 +45,7 @@ days. The host's memory budget (INC action 2) had not been decided.
 | V3 | Backtest of `HostMemoryExhaustionPredicted`, 2026-11-22 to 2026-12-05 | 3 pages (11-27, 12-01, 12-02), all real exhaustion trends under the old 8 GiB swap; none since swap was enlarged |
 | V4 | Backtest of `ApiAvailabilityBurnNeedsRecord`, same period | 2 tickets: 2026-11-29 20:30Z (the DR exercise, already recorded) and 2026-12-01 17:30Z (INC-2026-12-01, then unrecorded for four days) |
 | V5 | A swap-thrashing alert was considered: sustained swap-in above 1000 pages/s for 15 minutes never happened in the period, 2026-12-01 included, so none was added | Not added |
-| V6 | After the owner runs `13-monitoring.yml` (it also applies #39 and #41): the three alerts listed in `/api/v1/rules` with health `ok` | Pending the play |
+| V6 | After the owner ran `13-monitoring.yml` (2026-12-05 20:07 UTC): `HostMemoryHeadroomLow`, `HostMemoryExhaustionPredicted`, `ApiAvailabilityBurnNeedsRecord` and both recording rules in `/api/v1/rules` with health `ok`; all three alerts inactive | PASS |
 
 ## Backout
 
