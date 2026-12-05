@@ -161,6 +161,11 @@ severity, inhibit, or deletion) recorded in the review. Process:
   addition to the SLO and RPO pages. The review measures whether that is
   sustainable for one person.
 - New alerts cannot merge without a test, a runbook and an inventory entry.
+- **Known detection gap (2026-12-05):** nothing alerts on failing CI builds.
+  `KubeContainerImagePullFailing` cannot see Jenkins agent pods, which live
+  about a minute (runbook `kubernetes-workloads.md`). Candidate fix: an alert
+  on Jenkins build results, through the Jenkins Prometheus plugin. For the
+  next review.
 - `ntfy` remains best-effort, with no escalation or acknowledgement
   ([monitoring](../monitoring/README.md)); this policy decides what is
   urgent, not how reliably it is delivered.
