@@ -122,7 +122,8 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `WorkloadRecoveryObjectiveMissed` | ticket | Recovery evidence, not a live failure |
 | `NodeLossAlertNotVerified` | ticket | A page may be broken, but nothing is failing now |
 | `WorkloadRecoveryDrillOverdue` | ticket | Recovery evidence is stale |
-| `AlertmanagerDown` | ticket | Cannot page about itself; visible in Grafana |
+| `AlertmanagerDown` | ticket | Cannot page about itself; visible in Grafana. The external dead man's switch pages for it from outside |
+| `Watchdog` | heartbeat | Always firing; routed only to the heartbeat topic of the external dead man's switch ([CHG-2026-12-05-dead-mans-switch](../changes/CHG-2026-12-05-dead-mans-switch.md)). Never reaches a person |
 | `AlertNotificationsFailing` | ticket | Delivery degraded; visible in Grafana |
 | `KubeStateMetricsDown` | ticket | Monitoring blind spot |
 | `KubeNodeNotReady` | page | Redundancy gone; the next failure is an outage |

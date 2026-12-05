@@ -17,6 +17,7 @@ expect() {
   fi
 }
 
+expect heartbeat alertname=Watchdog severity=heartbeat
 expect ntfy-page alertname=ApiAvailabilityFastBurn severity=page
 expect ntfy-page alertname=EtcdBackupRPOAtRisk severity=page
 expect ntfy-page alertname=EtcdBackupRPOUnknown severity=page

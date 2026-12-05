@@ -31,6 +31,7 @@
     - collectors
     - grafana
     - alertmanager
+    - heartbeat
   notify: Restart monitoring stack
 
 - name: Read the cluster kubeconfig
@@ -114,6 +115,35 @@
 - name: Set ntfy topic file permissions
   ansible.builtin.file:
     path: "{{ monitoring_home }}/secrets/ntfy-topic"
+    mode: "0600"
+
+# Dead man's switch (CHG-2026-12-05-dead-mans-switch): a separate topic that
+# only the heartbeat and the sleep announcer publish to, and only the
+# external checker reads. Its URL is also a GitHub Actions secret.
+- name: Generate the heartbeat topic (stored outside the repository)
+  ansible.builtin.set_fact:
+    monitoring_heartbeat_topic: >-
+      kif-hb-{{ lookup('ansible.builtin.password', monitoring_home ~ '/secrets/heartbeat-topic',
+                       length=24, chars=['ascii_lowercase', 'digits']) }}
+  no_log: true
+
+- name: Write heartbeat URLs (Alertmanager webhook, sleep announcer)
+  ansible.builtin.copy:
+    content: "{{ monitoring_ntfy_server }}/{{ monitoring_heartbeat_topic }}{{ item.query }}\n"
+    dest: "{{ monitoring_home }}/secrets/{{ item.name }}"
+    mode: "{{ item.mode }}"
+  loop:
+    # Read by the Alertmanager container (uid 65534); the directory stays 0700.
+    - {name: heartbeat-url, query: "?template=alertmanager&priority=min&tags=heartbeat", mode: "0644"}
+    - {name: heartbeat-topic-url, query: "", mode: "0600"}
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+  notify: Restart monitoring stack
+
+- name: Set heartbeat topic file permissions
+  ansible.builtin.file:
+    path: "{{ monitoring_home }}/secrets/heartbeat-topic"
     mode: "0600"
 
 - name: Render Docker Compose project
@@ -202,3 +232,18 @@
     daemon_reload: true
     enabled: true
     state: started
+
+- name: Install the sleep announcer user unit (dead man's switch)
+  ansible.builtin.template:
+    src: kif-sleep-announcer.service.j2
+    dest: "{{ ansible_env.HOME }}/.config/systemd/user/kif-sleep-announcer.service"
+    mode: "0644"
+  register: monitoring_announcer_unit
+
+- name: Enable the sleep announcer
+  ansible.builtin.systemd_service:
+    name: kif-sleep-announcer.service
+    scope: user
+    daemon_reload: true
+    enabled: true
+    state: "{{ 'restarted' if monitoring_announcer_unit is changed else 'started' }}"
