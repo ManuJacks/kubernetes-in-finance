@@ -14,7 +14,7 @@ the change is applied.
 | Risk | Low. Prometheus reloads its rules. One page's condition is narrowed and one page is added. While the collector is fresh, nothing changes |
 | Error budget at approval | **Exhausted**, −97.2 min, 107.3 counted hours (2026-12-05 10:20Z). Allowed under freeze exception 3: host Prometheus rules are off the API path, and backout is one step (revert the rule file, re-run the play) |
 | Requested by | Platform owner, 2026-12-05 ("do all 4", the follow-through priorities); prepared by Claude |
-| Status | Approved; applied after CI passes (see Implementation record) |
+| Status | Approved. **Applied after merge**, from `main` (see Implementation record) |
 
 ## Justification
 
@@ -48,4 +48,7 @@ Revert the commit and re-run `13-monitoring.yml`.
 
 ## Implementation record
 
-Filled in when applied.
+Applied from `main` after merge, so the live rules match the repository:
+`ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook ansible/playbooks/13-monitoring.yml`
+(no sudo). Then check that `EtcdBackupRPOUnknown` is loaded and inactive:
+`curl -s localhost:9090/api/v1/rules | grep -c EtcdBackupRPOUnknown`.
