@@ -14,7 +14,9 @@ name: Dead man's switch
 
 "on":
   schedule:
-    - cron: "*/10 * * * *"
+    # Off the top of the hour, where GitHub delays or drops the most scheduled
+    # runs. Changed from */10 on 2026-12-05: that schedule never ran.
+    - cron: "4-59/10 * * * *"
   workflow_dispatch:
 
 permissions:

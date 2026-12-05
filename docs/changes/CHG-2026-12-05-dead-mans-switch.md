@@ -105,7 +105,7 @@ where sleep is not an outage.
    host's secrets directory with `gh secret set` (never printed).
    Until both are set, the workflow passes with a warning ("not
    configured") instead of failing every 10 minutes.
-4. `.github/workflows/dead-mans-switch.yml`: `*/10 * * * *` and manual
+4. `.github/workflows/dead-mans-switch.yml`: `4-59/10 * * * *` (originally `*/10`; see the results) and manual
    dispatch.
 
 ## Test plan
@@ -175,3 +175,13 @@ Not yet verified: a real suspend and wake (T6), the workflow on GitHub
 
 Before the secrets were set, a dispatch at 19:58 passed with the warning
 "not configured", as intended, instead of failing every 10 minutes.
+
+**Follow-up, 2026-12-05 21:36 UTC:** still no scheduled run, 1 h 38 min
+after registration; every run so far was a manual dispatch. The cron moved
+to `4-59/10 * * * *`: off the top of the hour, where GitHub delays or drops
+the most scheduled runs, and changing the file on the default branch also
+registers the schedule again. Done when `gh run list --workflow
+dead-mans-switch.yml` shows runs with event `schedule`. If none appear
+within a day of the change reaching `development`, the switch relies on a
+schedule GitHub does not run. It then needs another checker (the original
+healthchecks.io design), and this record goes back to the owner.
