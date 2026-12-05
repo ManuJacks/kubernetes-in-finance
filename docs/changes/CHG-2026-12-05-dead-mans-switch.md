@@ -105,7 +105,7 @@ where sleep is not an outage.
    host's secrets directory with `gh secret set` (never printed).
    Until both are set, the workflow passes with a warning ("not
    configured") instead of failing every 10 minutes.
-4. `.github/workflows/dead-mans-switch.yml`: `*/10 * * * *` and manual
+4. `.github/workflows/dead-mans-switch.yml`: every 10 minutes from :03 (`3-59/10 * * * *`; `*/10` until 2026-12-05) and manual
    dispatch.
 
 ## Test plan
@@ -175,3 +175,9 @@ Not yet verified: a real suspend and wake (T6), the workflow on GitHub
 
 Before the secrets were set, a dispatch at 19:58 passed with the warning
 "not configured", as intended, instead of failing every 10 minutes.
+
+Follow-up, 2026-12-05 21:45 UTC: still no scheduled run after 1h45m, with
+Actions enabled, the workflow active and the same file on `development` and
+`main`. The cron moved off the top of the hour (`3-59/10`), which GitHub
+warns is when scheduled runs are delayed or dropped; the edit also makes
+GitHub register the schedule again.
