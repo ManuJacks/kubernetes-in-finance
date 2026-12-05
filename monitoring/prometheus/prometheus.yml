@@ -125,6 +125,15 @@ scrape_configs:
       - target_label: instance
         replacement: kube-state-metrics
 
+  # The lab's Jenkins (kif-jenkins-throwaway, on this host): build results
+  # from its Prometheus plugin, readable without credentials. CI detection:
+  # rules/ci.yml, CHG-2026-12-05-ci-detection.
+  - job_name: jenkins
+    scrape_interval: 30s
+    metrics_path: /prometheus/
+    static_configs:
+      - targets: ["127.0.0.1:8080"]
+
   # production-debug incident sessions (CHG-2026-12-05-production-debug-slo):
   # the MCP pod's metrics container, through the API server pod proxy. The
   # pod exists only during a session, so it is discovered, not listed:
