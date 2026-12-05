@@ -1,0 +1,17 @@
+---
+# earlyoom on the lab host: kill desktop processes before the kernel OOM
+# killer or a hard reset takes the platform VMs (INC-2026-12-01).
+# Needs sudo on the host:
+#
+#   ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook \
+#     ansible/playbooks/18-host-memory-guard.yml --ask-become-pass --check --diff
+#
+# Run with --check --diff first: on the host as configured on 2026-12-02 it
+# should report only the managed-file header and the explicit -m/-s values.
+- name: Host memory guard
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+  roles:
+    - host-memory-guard

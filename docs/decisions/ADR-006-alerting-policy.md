@@ -110,7 +110,8 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `ApiAvailabilityBudgetErosion` | ticket | Slow erosion over 3 days; no immediate harm |
 | `ApiAvailabilityBudgetExhausted` | ticket | A decision, not an emergency: the [error budget policy](../observability/error-budget-policy.md)'s freeze applies |
 | `ApiAvailabilityProbeAbsent` | ticket | Monitoring blind spot |
-| `EtcdBackupRPOAtRisk` | page | Data-loss objective already breached |
+| `EtcdBackupRPOAtRisk` | page | Data-loss objective already breached (only while the collector is fresh) |
+| `EtcdBackupRPOUnknown` | page | Collector silent 90 minutes: whether the data-loss objective holds is unknown ([INC-2026-11-25](../incidents/INC-2026-11-25-etcd-backup-monitoring-blind.md)) |
 | `EtcdBackupMissing` | page | No restore possible |
 | `EtcdBackupFailed` | ticket | One failed attempt; the next is within an hour and RPO still holds |
 | `EtcdBackupNodeStale` | ticket | Other nodes still back up |

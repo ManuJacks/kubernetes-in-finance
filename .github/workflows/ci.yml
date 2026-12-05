@@ -153,6 +153,21 @@ jobs:
       - name: Verify signatures and scan
         run: scripts/supply-chain/verify-images.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
+  change-record:
+    name: Change record in the same pull request
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          fetch-depth: 0
+
+      # A change to anything that runs carries its docs/changes record in the
+      # same pull request, so the record exists before the change merges.
+      - name: Check
+        run: python3 scripts/ci/check_change_record.py "origin/${{ github.base_ref }}" HEAD
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest

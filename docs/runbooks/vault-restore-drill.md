@@ -68,6 +68,7 @@ Plug in the backup disk. Log in to production Vault with a policy that may
 read `sys/storage/raft/snapshot`:
 
 ```bash
+export VAULT_ADDR=https://vault.kif.io:8200   # without it, vault defaults to 127.0.0.1 and fails
 vault login -method=userpass username=robert
 scripts/drills/vault-restore-drill.sh backup "/media/robert/<backup disk>/kif-vault"
 ```
@@ -120,3 +121,4 @@ monitoring textfile directory.
 | 2026-11-26 | self-test (dummy data) | Success, 6/6 checks | 18 s | First run found the 1/1 barrier problem (fixed) |
 | 2026-11-27 | `kif-vault-20261127T054931Z.snap.gpg` (production, USB disk) | **Failed**, 5/6 checks | 258 s (unseal 210 s of it) | Backup, checksum, decryption, restore, unseal with 3 production shares and login all worked. Canary check failed: `kif-admin` may `list` but not `read` secret metadata, so the check was denied. Production lists `smoke-test` under that path, but the restored copy was not shown to contain it. Check changed to a key listing; unseal and password prompts were invisible (stdout to `/dev/null`) and are now shown. Re-run required |
 | 2026-11-27 | same backup (production, USB disk) | **Success**, 6/6 checks | **96 s** | Phases from start: container ready 10 s, decrypted 19 s, restored 19 s, unsealed 86 s, logged in 95 s, verified 96 s. Human steps (passphrase, 3 shares, password) are about 75 s of the 96. No container or `/dev/shm` file left; `platform_drill_last_success` 1 |
+| 2026-12-05 | `kif-vault-20261205T190245Z.snap.gpg` (production) | **Success**, 6/6 checks | **115 s** | Phases from start: container ready 11 s, decrypted 18 s, restored 18 s, unsealed 102 s, logged in 114 s, verified 115 s. Human steps are about 96 s of the 115. Ended `PlatformDrillOverdue` (last run 2026-11-27). The backup first failed because the shell had no `VAULT_ADDR` and the CLI defaulted to 127.0.0.1; the step now sets it (PR #47). No container or `/dev/shm` file left; `platform_drill_last_success` 1 |
