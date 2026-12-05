@@ -13,7 +13,7 @@ Written with the production-debug Change template
 | Risk | Low. The settings match what has run since 2026-12-02. Explicit `-m 10 -s 10` are earlyoom's defaults. A restart of earlyoom leaves the host unguarded for about a second |
 | Error budget at approval | **Exhausted**, −97.2 min, 107.3 counted hours (2026-12-05 10:20Z). Allowed under freeze exception 1: a fix for the host memory exhaustion that spent most of the budget (INC-2026-12-01, 102.5 minutes) |
 | Requested by | Platform owner, 2026-12-05 ("do all 4"); prepared by Claude |
-| Status | **Part 1 done 2026-12-02 by hand, recorded retroactively here.** Part 2 (the role) is ready; applying it needs `sudo`, which the platform owner runs |
+| Status | **Part 1 done 2026-12-02 by hand, recorded retroactively here. Part 2 applied 2026-12-05 20:11 UTC** by the platform owner with the role |
 
 ## Justification
 
@@ -56,6 +56,15 @@ owner's decision.
 - After the run: `systemctl is-active earlyoom` is `active`, and the
   journal line "Preferring to kill process names that match" shows the same
   regex as before.
+
+## Implementation record, 2026-12-05
+
+| Check | Result |
+|---|---|
+| First run reported done | Not applied: `/etc/default/earlyoom` still dated 2026-12-02, no managed header; only the `--check` run had happened. Found by checking the file, then rerun |
+| Run without `--check`, 20:11:27 UTC | File rewritten: `# Ansible managed`, `-m 10 -s 10`, the same `--prefer` and `--avoid` regexes as 2026-12-02 |
+| `systemctl is-active earlyoom` | `active`, restarted 20:11:28 UTC |
+| Journal | "Preferring to kill process names that match regex `(^|/)(Isolated.Web.Co|firefox-bin|teams-for-linux)$`", "Will avoid killing ... `(qemu-system-x86|multipassd|Xorg|cinnamon|systemd|sshd)`", "sending SIGTERM when mem <= 10.00% and swap <= 10.00%" |
 
 ## Rollback
 

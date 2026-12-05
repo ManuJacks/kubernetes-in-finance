@@ -16,7 +16,7 @@ allows, and **changes its design**. The design change is explained below.
 | Risk | Low. One always-firing alert is added, routed only to a new topic. Alertmanager and Prometheus restart once (about 10 s). The sleep announcer delays suspend by at most 5 s. The new risk is outside the host: the alert topic URL is now also stored in GitHub (see Security) |
 | Error budget at approval | **Exhausted**, −97.2 min, 107.3 counted hours (2026-12-05 10:20Z). Allowed under freeze exception 3: host monitoring and a GitHub workflow, off the API path; backout is one step (disable the workflow) |
 | Requested by | Platform owner, 2026-12-05 ("do all 4": priority 3, the external dead man's switch); prepared by Claude |
-| Status | Approved. **Applied after merge**, from `main`, by the steps below; components verified before merge on a throwaway topic (see Implementation record) |
+| Status | **Implemented 2026-12-05 20:07–20:59 UTC** by the platform owner (play, secrets, T5). The page and resolve paths work. **Open:** GitHub had not run the workflow on its schedule an hour after it was registered, so until it does, the switch runs only when dispatched (see Implementation record). T6 (a real suspend) is pending |
 
 ## Justification
 
@@ -160,3 +160,18 @@ Not yet verified: a real suspend and wake (T6), the workflow on GitHub
 3. `gh workflow run "Dead man's switch"`, then T5: `docker stop
    kif-monitoring-alertmanager-1`, wait for the page (about 45–60 minutes),
    `docker start` it, and wait for the resolve.
+
+### After merge, 2026-12-05 (results)
+
+| Step or test | UTC | Result |
+|---|---|---|
+| `13-monitoring.yml`, by the owner | 20:07 | Prometheus and Alertmanager restarted 20:06:59. `Watchdog` firing, routed only to `heartbeat`; webhook deliveries with no failures; `kif-sleep-announcer` active (T3) |
+| Secrets `KIF_HEARTBEAT_URL`, `KIF_PAGE_URL`, by the owner | before 20:08 | Set; never printed |
+| Dispatch (T4) | 20:08 | `ok: heartbeat 1 min ago` |
+| T5: `docker stop kif-monitoring-alertmanager-1` | 20:12:41 | Last heartbeat about 20:07 |
+| T5: dispatch | 20:56 | `alert: no heartbeat for 49 min (grace 45); sent page`. **The owner's phone received the page** |
+| T5: `docker start`, then dispatch | 20:58 | Heartbeat within seconds of the start; `ok: heartbeat 0 min ago; sent resolved` |
+| Schedule (`*/10 * * * *`) | 19:58 to 21:00 | **No scheduled run.** The workflow is active and on the default branch (`development`, synced with `main`). production-debug's weekly schedule does run, so scheduling works for this account. GitHub can be slow to start a new workflow's schedule; this is watched, and the result added here |
+
+Before the secrets were set, a dispatch at 19:58 passed with the warning
+"not configured", as intended, instead of failing every 10 minutes.
