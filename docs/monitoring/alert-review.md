@@ -51,6 +51,12 @@ attention. The policy being enforced is
 
 - Pages per week, and the share that were actionable. Target: every page
   actionable. One non-actionable page a month is a signal, not a failure.
+- **Actionable pages that got an action**, by alert. Target: all of them.
+  An actionable page that fires for days with no action means nobody owns
+  it, and a page nobody acts on is no better than a missing page. It gets
+  an incident record, and the review names the owner action it is waiting
+  for. Added 2026-12-05, after the first 14-day review found three page
+  alerts ignored for days.
 - Tickets open longer than a week.
 
 ## Reviews
@@ -58,3 +64,4 @@ attention. The policy being enforced is
 | Date | Window | Pages | Actionable pages | Changes |
 |---|---|---|---|---|
 | [2026-11-22](alert-reviews/2026-11-22.md) | 3 days (baseline) | 2 | 0 | Burn-rate data guard; workload findings |
+| [2026-12-05](alert-reviews/2026-12-05.md) | 14 days | 42 episodes, 7 alerts | 7 of 7 (4 acted on) | `EtcdBackupRPOUnknown`; INC-2026-11-25; earlyoom as code; owner actions: unseal Vault, host memory budget |

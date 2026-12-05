@@ -1,0 +1,16 @@
+---
+# earlyoom on the lab host (INC-2026-12-01 action 2, CHG-2026-12-05-host-memory-guard).
+# The values are the ones the platform owner set on 2026-12-02; this role
+# reproduces them, it does not change them.
+
+# Act at 10% free memory and swap (SIGTERM); SIGKILL at 5%. earlyoom
+# defaults, made explicit.
+host_memory_guard_mem_percent: 10
+host_memory_guard_swap_percent: 10
+# Report memory once an hour in the journal (seconds).
+host_memory_guard_report_interval: 3600
+# Desktop processes to kill first: the browser content processes and Teams.
+host_memory_guard_prefer: '(^|/)(Isolated.Web.Co|firefox-bin|teams-for-linux)$'
+# Never chosen while anything else qualifies: the platform VMs, their daemon,
+# and what keeps the desktop and SSH alive.
+host_memory_guard_avoid: '(^|/)(qemu-system-x86|multipassd|Xorg|cinnamon|systemd|sshd)$'

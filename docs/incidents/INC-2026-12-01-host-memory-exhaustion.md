@@ -75,8 +75,8 @@ an inference.
 
 | # | Action | Owner | State |
 |---|---|---|---|
-| 1 | Unseal Vault (three shares) | Platform owner | Open |
-| 2 | Decide the host's memory budget: what may run beside the VMs, or smaller VMs | Platform owner | Open, under PRB-2026-11-22-hypervisor-spof |
+| 1 | Unseal Vault (three shares) | Platform owner | **Open.** Still sealed at 2026-12-05 10:20 UTC (`/v1/sys/seal-status`), four days on. `VaultSealed` has paged through every awake period since, and the Vault restore drill is overdue because of it ([alert review 2026-12-05](../monitoring/alert-reviews/2026-12-05.md), Finding 2) |
+| 2 | Decide the host's memory budget: what may run beside the VMs, or smaller VMs | Platform owner | **Open; mitigated.** The owner installed earlyoom on 2026-12-02. It kills the browser and Teams first and never the VMs. Put into code by [CHG-2026-12-05-host-memory-guard](../changes/CHG-2026-12-05-host-memory-guard.md). The budget itself is still undecided: on 2026-12-05 at 10:20 UTC, 3.2 GiB was available and 10 GiB of swap was in use |
 | 3 | Every incident record cites its budget burn, and an unexplained burn of more than 30 minutes gets a record: added to the [error budget policy](../observability/error-budget-policy.md) on 2026-12-05 | Platform Engineering | Done |
 
 ## Evidence
