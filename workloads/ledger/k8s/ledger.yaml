@@ -1,0 +1,115 @@
+# Reference ledger (CHG-2026-12-05-reference-ledger). NOT deployed: Flux does
+# not reference this directory. Deploying needs:
+#   1. persistent storage: the cluster has no StorageClass yet (ADR-013 accepted local-path; not installed);
+#   2. a signed image by digest (ADR-012): the tag below is refused by
+#      admission in tenant namespaces until a release replaces it;
+#   3. the error budget at least Low (the host memory budget is decided:
+#      docs/architecture/capacity-model.md).
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ledger-data
+  namespace: app-team-a
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger
+  namespace: app-team-a
+  labels:
+    app.kubernetes.io/name: ledger
+spec:
+  # SQLite has one writer. Recreate stops the old pod before the new one
+  # opens the database, so two writers never share the volume.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ledger
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ledger
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ledger
+          image: ghcr.io/manujacks/kif-ledger:unreleased
+          env:
+            - name: LEDGER_SEED_ACCOUNTS
+              value: "acc-a:1000000,acc-b:0,acc-c:0"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ledger-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ledger
+  namespace: app-team-a
+spec:
+  selector:
+    app.kubernetes.io/name: ledger
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# Default deny is already in place (ADR-008); allow only callers in the
+# same namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ledger-ingress
+  namespace: app-team-a
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ledger
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - port: 8080
