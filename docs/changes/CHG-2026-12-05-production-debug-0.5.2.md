@@ -12,7 +12,7 @@ Written with the production-debug Change template
 | Implemented by | This pull request; Flux applies it |
 | Risk | Low. The chart's only change is that it no longer renders the general-purpose debug pod, so Helm deletes it. The admission policies, RBAC, network policies, grant reaper and worker inspector render the same apart from the image tag. Incident sessions do not use that pod |
 | Error budget at approval | **Exhausted**, −95.4 min, 110.7 counted hours (2026-12-05 13:22Z). Allowed under freeze exceptions 1 and 3: it fixes the dead standing pod the previous change found, deletes one pod in `debug-system`, off the API path, and is undone in one step by reverting the two digests |
-| Pull request | [#43](https://github.com/ManuJacks/kubernetes-in-finance/pull/43) |
+| Pull request | [#44](https://github.com/ManuJacks/kubernetes-in-finance/pull/44) (first opened as #43 against `development` by mistake) |
 | Status | DRAFT |
 
 ## Why
