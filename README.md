@@ -28,8 +28,8 @@ It is a lab platform, not a production deployment; the limitations are listed
 
 **Where things stand:** the [platform assurance](docs/assurance/PLATFORM_ASSURANCE.md)
 table gives every capability a state (Designed, Implemented, Tested or
-Proven) and links its evidence. As of 2026-11-30: 22 proven, 6 tested,
-1 implemented, 2 designed, 3 not started, and one documented boundary.
+Proven) and links its evidence. As of 2026-12-05: 22 proven, 7 tested,
+1 implemented, 2 designed, 2 not started, and one documented boundary.
 
 ### Evidence
 
@@ -45,6 +45,7 @@ Proven) and links its evidence. As of 2026-11-30: 22 proven, 6 tested,
 | [Incident: host memory exhaustion 2026-12-01](docs/incidents/INC-2026-12-01-host-memory-exhaustion.md) | The lab host ran out of memory and was reset; the platform was down 7 h 47 min and spent about 103 minutes of the error budget. Found four days later in an error budget review, so change and incident records are now tested for stating the budget |
 | [Monitoring: SLO, RPO and RTO evidence](docs/monitoring/README.md) | Prometheus, Grafana and Alertmanager outside the cluster: nine recovery KPIs (1 h RPO from hourly backups, per-node backup success, weekly timed restore drills, a 99% API availability SLO on awake time with burn-rate alerts and an [error budget policy](docs/observability/error-budget-policy.md), MTTD ≤ 5 min). Alerts delivered to ntfy, verified end to end. Rules and routing unit-tested in CI. Also measured: production-debug incident sessions against their SLOs, and failing CI builds |
 | [CI detection gap closed 2026-12-05](docs/changes/CHG-2026-12-05-ci-detection.md) | A registry fault that broke every Jenkins build raised no alert. With build-result and short-lived-pod alerts, the same fault was detected in 2m24s, and fault to recovery fell from 11m53s to 4m05s |
+| [Reference ledger](docs/changes/CHG-2026-12-05-reference-ledger.md) (CI only, not deployed) | A transfer service with idempotency keys and a hash-chained audit log. Killed with `kill -9` mid-load under 8 concurrent clients: 400 transfers, none lost or doubled, the total conserved, the audit chain intact. Not on the cluster until it has storage ([ADR-013](docs/decisions/ADR-013-tenant-persistent-storage.md), proposed) |
 | [Acceptance criteria](docs/testing/acceptance-criteria.md) | Each ticked item links to its evidence; unproven items stay open |
 
 ## Architecture
@@ -116,6 +117,7 @@ See the [Platform Architecture Overview](docs/architecture/overview.md).
 | Tenant onboarding | [ADR-010: Golden-path onboarding](docs/decisions/ADR-010-golden-path-onboarding.md) (accepted) |
 | GitOps | [ADR-011: Flux applies the platform from `main`](docs/decisions/ADR-011-gitops-flux.md) (accepted) |
 | Image supply chain | [ADR-012: Signed images only, by digest](docs/decisions/ADR-012-image-verification.md) (accepted; enforced) |
+| Tenant persistent storage | [ADR-013: Storage for stateful tenants](docs/decisions/ADR-013-tenant-persistent-storage.md) (**accepted**: local-path, not installed yet) |
 
 ## Engineering Standards and Governance
 
