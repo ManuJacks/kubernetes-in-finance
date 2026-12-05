@@ -8,6 +8,11 @@ It closes action 2 of
 `tests/test_capacity_model.py` keeps the numbers, Terraform and the alert
 rules in step.
 
+**Owner decision, 2026-12-05:** the desktop applications (browser, Teams,
+editor) are needed and keep running beside the platform. The 6 GiB reserve
+exists for them. So the platform adapts, not the desktop: the VM ceiling
+stays at 10.5 GiB, and new platform or tenant memory must fit inside it.
+
 ## Why memory is the constraint
 
 One desktop host runs everything
