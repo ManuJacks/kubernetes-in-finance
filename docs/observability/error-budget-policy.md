@@ -178,7 +178,9 @@ Decisions:
    [production-debug SLO](../changes/CHG-2026-12-05-production-debug-slo.md)
    and [CI detection](../changes/CHG-2026-12-05-ci-detection.md) under
    exception 3, and [audit exec](../changes/CHG-2026-12-04-audit-exec.md)
-   as an owner override, since it restarted the API servers.
+   as an owner override, since it restarted the API servers. That
+   classification was reviewed and confirmed on 2026-12-05 at the
+   owner's delegation (see the record).
    `tests/test_error_budget.py` now fails a record that omits the row, or
    one made during a freeze without an allowance.
 2. **Unrecorded burns get a record.** See
