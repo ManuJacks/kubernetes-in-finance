@@ -68,6 +68,7 @@ Plug in the backup disk. Log in to production Vault with a policy that may
 read `sys/storage/raft/snapshot`:
 
 ```bash
+export VAULT_ADDR=https://vault.kif.io:8200   # without it, vault defaults to 127.0.0.1 and fails
 vault login -method=userpass username=robert
 scripts/drills/vault-restore-drill.sh backup "/media/robert/<backup disk>/kif-vault"
 ```
