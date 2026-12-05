@@ -101,7 +101,14 @@ def send(url, note):
 
 
 def main():
-    heartbeat, page = os.environ["KIF_HEARTBEAT_URL"], os.environ["KIF_PAGE_URL"]
+    heartbeat = os.environ.get("KIF_HEARTBEAT_URL", "")
+    page = os.environ.get("KIF_PAGE_URL", "")
+    if not (heartbeat and page):
+        # Until the owner sets both secrets, warn instead of failing every
+        # 10 minutes: a red run each time would only train people to ignore it.
+        print("::warning::dead man's switch not configured: set the "
+              "KIF_HEARTBEAT_URL and KIF_PAGE_URL repository secrets")
+        return 0
     path = os.environ.get("STATE_FILE", ".dms-state.json")
     grace = float(os.environ.get("GRACE_MINUTES", "45")) * 60
     repeat = float(os.environ.get("REPEAT_HOURS", "4")) * 3600

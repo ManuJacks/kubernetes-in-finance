@@ -91,3 +91,10 @@ def test_heartbeat_rate_stays_well_inside_the_ntfy_free_tier():
         first = yaml.safe_load(handle)["route"]["routes"][0]
     assert first["repeat_interval"] == "15m"
     assert dms.CACHE_HOURS == 12, "ntfy.sh keeps messages 12 hours; the asleep logic relies on it"
+
+
+def test_unconfigured_switch_warns_instead_of_failing(monkeypatch, capsys):
+    monkeypatch.delenv("KIF_HEARTBEAT_URL", raising=False)
+    monkeypatch.setenv("KIF_PAGE_URL", "")
+    assert dms.main() == 0
+    assert "not configured" in capsys.readouterr().out

@@ -103,6 +103,8 @@ where sleep is not an outage.
    user unit.
 3. Repository secrets `KIF_HEARTBEAT_URL` and `KIF_PAGE_URL`, set from the
    host's secrets directory with `gh secret set` (never printed).
+   Until both are set, the workflow passes with a warning ("not
+   configured") instead of failing every 10 minutes.
 4. `.github/workflows/dead-mans-switch.yml`: `*/10 * * * *` and manual
    dispatch.
 
