@@ -46,7 +46,9 @@ this decision.
 node risks downtime but not data. Today every backup is taken by hand; the
 three that exist (2026-11-27, 11-29 and 12-05) were six days apart at
 most, and the DR plan's gap T4 is that a backup can be older than the last
-Vault change. The design is below; a change record builds it.
+Vault change. The design is below;
+[CHG-2026-12-06-vault-automatic-backups](../changes/CHG-2026-12-06-vault-automatic-backups.md)
+builds it.
 
 ## What keeps the accepted risk bounded
 
@@ -100,7 +102,9 @@ Design:
 - **Monitoring,** following the etcd backup lesson
   ([INC-2026-11-25](../incidents/INC-2026-11-25-etcd-backup-monitoring-blind.md)):
   - The job writes when it last ran and when it last succeeded.
-  - `VaultBackupStale` (ticket): no success for over 13 hours of awake time.
+  - `VaultBackupStale` (ticket): no success for over 13 hours, with
+    30 minutes' grace, so a night's suspend doesn't trip it (the missed run
+    happens on wake).
   - `VaultBackupUnknown` (ticket): the job itself hasn't reported, so the
     backup's age can't be known.
   - `VaultBackupNotOnUsb` (ticket): the USB copy is more than 7 days old.

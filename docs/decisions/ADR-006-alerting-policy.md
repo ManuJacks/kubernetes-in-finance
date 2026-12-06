@@ -151,6 +151,9 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `VaultUnavailable` | page | Same impact as sealed; the cause differs |
 | `VaultProbeAbsent` | ticket | Monitoring gap, no impact yet |
 | `VaultCertificateExpiringSoon` | ticket | Two weeks to rotate; impact only at expiry |
+| `VaultBackupStale` | ticket | No automatic backup for 13 hours: the data is still live, and the usual cause (a sealed Vault) already pages ([ADR-009](ADR-009-vault-availability.md)) |
+| `VaultBackupUnknown` | ticket | The backup job is silent, so the backup's age is unknown (the [INC-2026-11-25](../incidents/INC-2026-11-25-etcd-backup-monitoring-blind.md) lesson) |
+| `VaultBackupNotOnUsb` | ticket | Backups only on the host's own disk for 7 days; the fix is to plug the USB disk in |
 | `ProductionDebugToolCallsFailing` | page | The incident responder's AI tools are failing now: budget burning at 14.4x ([CHG-2026-12-05](../changes/CHG-2026-12-05-production-debug-slo.md)) |
 | `ProductionDebugSessionNearDeadline` | page | Data loss imminent: the incident session's record is deleted at its deadline unless closed |
 | `ProductionDebugToolCallsErodingBudget` | ticket | Slow erosion; the session still works |

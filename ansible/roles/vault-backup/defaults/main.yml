@@ -1,0 +1,21 @@
+---
+# Automatic Vault backups (ADR-009, CHG-2026-12-06-vault-automatic-backups).
+# Runs as the operator's own user: no sudo. Installs user units into
+# ~/.config/systemd/user, which 13-monitoring.yml already uses.
+vault_backup_addr: https://vault.kif.io:8200
+vault_backup_config_dir: "{{ ansible_env.HOME }}/.config/kif-vault-backup"
+vault_backup_spool: "{{ ansible_env.HOME }}/.local/share/kif-vault-backup"
+vault_backup_textfile_dir: "{{ ansible_env.HOME }}/.local/share/kubernetes-in-finance/monitoring/textfile"
+vault_backup_bin: "{{ vault_backup_config_dir }}/kif-vault-backup"
+# Every 6 hours. Persistent: a run missed while the host slept runs on wake.
+vault_backup_schedule: "*-*-* 00/6:00:00"
+vault_backup_randomized_delay: 5min
+vault_backup_retention_days: 30
+vault_backup_keep_min: 8
+# Set by the operator (extra vars or the local, uncommitted inventory):
+# the exported backup PUBLIC key (.asc) and its 40-hex fingerprint. The
+# private key stays in KeePassXC and never comes near this host.
+vault_backup_gpg_public_key: ""
+vault_backup_gpg_recipient: ""
+# A directory on the USB disk, e.g. <mount>/kif-vault/auto. Empty: spool only.
+vault_backup_usb_dir: ""

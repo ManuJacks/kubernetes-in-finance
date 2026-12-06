@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+# Automatic Vault backup (ADR-009, CHG-2026-12-06-vault-automatic-backups).
+[Unit]
+Description=Back up Vault (Raft snapshot, encrypted to the backup public key)
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile={{ vault_backup_config_dir }}/backup.env
+ExecStart={{ vault_backup_bin }}
+Nice=10
+NoNewPrivileges=yes

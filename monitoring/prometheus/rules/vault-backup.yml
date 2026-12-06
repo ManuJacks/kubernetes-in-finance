@@ -1,0 +1,47 @@
+---
+# Automatic Vault backups every 6 hours (ADR-009,
+# CHG-2026-12-06-vault-automatic-backups): Vault loses at most 6 hours of
+# changes. The job writes textfile metrics (scripts/vault-backup.sh).
+#
+# Thresholds allow for a night's suspend: a run missed while the host slept
+# runs on wake (Persistent=true), so 13 hours with 30 minutes' grace fires
+# only when backups have really stopped. All tickets: Vault's data is still
+# live, and a sealed Vault (the usual cause) already pages as VaultSealed.
+groups:
+  - name: vault-backup
+    rules:
+      - record: vault_backup:last_success_age_seconds
+        expr: time() - vault_backup_last_success_timestamp_seconds
+
+      # Only while the job reports: a silent job freezes its timestamps
+      # (INC-2026-11-25), and that is VaultBackupUnknown's case, not this one.
+      - alert: VaultBackupStale
+        expr: |
+          vault_backup:last_success_age_seconds > 13 * 3600
+          unless on () (time() - vault_backup_last_run_timestamp_seconds > 13 * 3600)
+        for: 30m
+        labels:
+          severity: ticket
+        annotations:
+          summary: No automatic Vault backup has succeeded for 13 hours (Vault sealed, the AppRole credential, or the gpg key).
+          runbook: docs/runbooks/vault-automatic-backups.md
+
+      - alert: VaultBackupUnknown
+        expr: |
+          (time() - vault_backup_last_run_timestamp_seconds > 13 * 3600)
+          or absent(vault_backup_last_run_timestamp_seconds)
+        for: 30m
+        labels:
+          severity: ticket
+        annotations:
+          summary: The automatic Vault backup job has not reported for 13 hours; whether Vault is being backed up is unknown.
+          runbook: docs/runbooks/vault-automatic-backups.md
+
+      - alert: VaultBackupNotOnUsb
+        expr: time() - vault_backup_usb_newest_timestamp_seconds > 7 * 86400
+        for: 1h
+        labels:
+          severity: ticket
+        annotations:
+          summary: The newest Vault backup on the USB disk is more than 7 days old; the backups are only on the host's own disk.
+          runbook: docs/runbooks/vault-automatic-backups.md
