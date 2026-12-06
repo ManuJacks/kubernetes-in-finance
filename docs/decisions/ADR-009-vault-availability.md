@@ -42,6 +42,12 @@ ready**, and the records say so rather than imply otherwise.
 There will be no extra Vault nodes, on the host or anywhere else, under
 this decision.
 
+**Vault is backed up automatically** (owner, 2026-12-06), so the single
+node risks downtime but not data. Today every backup is taken by hand; the
+three that exist (2026-11-27, 11-29 and 12-05) were six days apart at
+most, and the DR plan's gap T4 is that a backup can be older than the last
+Vault change. The design is below; a change record builds it.
+
 ## What keeps the accepted risk bounded
 
 All of these exist today:
@@ -57,6 +63,57 @@ All of these exist today:
 **The cost today is nil:** no workload reads Vault at runtime yet; only the
 smoke test does.
 
+## Automatic backups
+
+What they protect against, and what not:
+
+| Risk | Covered |
+|---|---|
+| Vault's data lost: host disk failure, corruption, a bad change or a deleted secret | **Yes**, to the last backup |
+| A backup older than the last change (DR gap T4) | **Yes**, within one interval |
+| Vault sealed after a restart (downtime) | **No.** That is the accepted single point of failure |
+| Fire or theft taking the host and the USB disk together | **No.** An off-site copy is DR gap T12, still open |
+
+Design:
+
+- **Schedule:** every 6 hours, by a systemd timer with `Persistent=true`, as
+  the etcd backup does. A run missed while the host was suspended runs on
+  resume. The operator also runs it by hand after any Vault change.
+- **Identity:** an AppRole `vault-backup` whose policy allows only `read` on
+  `sys/storage/raft/snapshot` (`vault/policies/vault-backup.hcl`). Its
+  tokens last 5 minutes, and its secret ID works only from the host's own
+  addresses. The secret ID lives in one file on the host, mode `0600`.
+  - **If it is stolen,** it can only take a snapshot. A snapshot is
+    encrypted by Vault itself and opens only with 3 of the 5 unseal shares,
+    which are never on the host.
+  - The AppRole and policy are Vault-side configuration, so the operator
+    applies them (ADR-007).
+- **Encryption:** each snapshot is also encrypted with `gpg` to a dedicated
+  backup **public** key. The private key lives only in KeePassXC, so the
+  host can write backups but not read them. A passphrase in a file on the
+  host was rejected: it would sit beside the backups it protects.
+- **Where:** the encrypted file and its SHA-256 go to a local spool, then to
+  the USB disk (`kif-vault/auto/`) whenever it is mounted. The USB disk is a
+  separate physical device, so a dead host disk doesn't take the backups.
+- **Retention:** 30 days of automatic backups, about 120 files of 40 KB. The
+  hand-made and drill backups are kept as now.
+- **Monitoring,** following the etcd backup lesson
+  ([INC-2026-11-25](../incidents/INC-2026-11-25-etcd-backup-monitoring-blind.md)):
+  - The job writes when it last ran and when it last succeeded.
+  - `VaultBackupStale` (ticket): no success for over 13 hours of awake time.
+  - `VaultBackupUnknown` (ticket): the job itself hasn't reported, so the
+    backup's age can't be known.
+  - `VaultBackupNotOnUsb` (ticket): the USB copy is more than 7 days old.
+    The fix is to plug the disk in.
+  - A sealed Vault makes runs fail. `VaultSealed` already pages for that,
+    so no extra page.
+- **Proof that a backup restores:** the restore drill uses the newest
+  automatic backup. That proves the whole chain: the AppRole, the public-key
+  encryption, the USB copy, and the private key from KeePassXC.
+
+The resulting **Vault RPO is 6 hours** of awake time, down from "the last
+time the operator remembered".
+
 ## Consequences
 
 - **Any Vault restart, crash, host reboot or power cut seals Vault** until
@@ -65,7 +122,8 @@ smoke test does.
 - **While Vault is sealed:**
   - New logins fail.
   - Running workloads keep the secrets they already have.
-- **A host failure is a DR,** proven at 60 minutes for Vault.
+- **A host failure is a DR,** proven at 60 minutes for Vault. With
+  automatic backups it loses at most 6 hours of Vault changes.
 - **The rule for workloads that will use Vault:** a workload that reads
   Vault at runtime, as production-debug will (ADR-007 item 3), must keep
   running when Vault is sealed. It reads its secret at start and caches it,
@@ -81,7 +139,8 @@ For the record only; none of it is planned here:
 
 - Vault on several servers in separate failure domains.
 - Auto-unseal from an external key service, so restarts need no human.
-- Backups held off-site, in more than one copy.
+- Backups held off-site, in more than one copy (the automatic backups above
+  stay on site).
 - Recovery shares held in more than one place.
 
 ## Revisit when
