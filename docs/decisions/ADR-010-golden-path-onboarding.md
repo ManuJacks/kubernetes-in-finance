@@ -5,7 +5,7 @@
   all three tenants ONBOARDED
 - **Scope:** application tenants (`app-*` namespaces)
 - **Date:** 2026-11-30
-- ADR-009 is [Vault availability](ADR-009-vault-availability.md) (proposed 2026-12-06).
+- ADR-009 is [Vault availability](ADR-009-vault-availability.md): one node, single point of failure accepted (2026-12-06).
 
 ## Context
 

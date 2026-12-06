@@ -43,8 +43,8 @@ Rules:
 | Implemented | 1 |
 | Designed | 2 |
 | Not started | 2 |
-| Boundary | 1 |
-| **Total** | **35** |
+| Boundary | 2 |
+| **Total** | **36** |
 
 ## Capabilities
 
@@ -76,7 +76,8 @@ Rules:
 | Tenant namespaces: Pod Security `restricted` and quotas | **Proven** | Live rejections recorded on 2026-11-30: a privileged pod refused by Pod Security `restricted`, and a team's allow-all NetworkPolicy refused by `kif-tenant-guard`, in every tenant ([evidence](../security/evidence/2026-11-30-golden-path-onboarding.md)); `tests/test_tenant_namespaces.py` | `TenantQuotaNearlyFull` has not fired on a real tenant |
 | Vault for secrets, with Kubernetes auth and short-lived tokens | **Proven** | [Vault validation results](../security/VAULT_VALIDATION_RESULTS.md): 13/13 with evidence, including a login 43 h after configuration; passed again after the DR | — |
 | Vault backup and restore | **Proven** | [Restore drill](../runbooks/vault-restore-drill.md#results); restored from the USB snapshot in the DR | One backup copy only (see Recovery) |
-| Vault survives a restart without a human (auto-unseal) | **Designed** | [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md): planned, **deferred** 2026-11-30 (needs a cloud KMS account, not wanted for now). [ADR-009](../decisions/ADR-009-vault-availability.md) (proposed) sets the production design and a lab drill for the HA and seal mechanics | Any restart seals Vault until 3 of 5 shares are entered; `VaultSealed` notifies |
+| Vault survives a restart without a human (auto-unseal) | **Designed** | [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md): planned, **deferred** 2026-11-30 (needs a cloud KMS account, not wanted for now). [ADR-009](../decisions/ADR-009-vault-availability.md) accepts one node | Any restart seals Vault until 3 of 5 shares are entered; `VaultSealed` notifies |
+| Vault high availability | **Boundary** | [ADR-009](../decisions/ADR-009-vault-availability.md): one node, single point of failure accepted by the owner 2026-12-06 (memory for one Vault, one host, one operator) | A Vault restart or host loss stops new Vault logins until the operator unseals or restores. Not production ready in this respect |
 | Kubernetes API audit logging | **Proven** | [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md) and [evidence](../security/evidence/2026-11-27-apiserver-audit.md): grant, revoke, allowed and denied reads attributed; re-applied in the DR | Logs stay on each control plane; no central collection |
 | Secrets kept out of Git | **Proven** | The [CI secret scan](../../.github/workflows/ci.yml) (gitleaks) runs on every push. On 2026-11-28 it flagged a key fingerprint, which was reviewed and allowed with a scoped [`.gitleaksignore`](../../.gitleaksignore) entry | — |
 | Software supply chain (image scanning, SBOM, signatures) | **Proven** | [ADR-012](../decisions/ADR-012-image-verification.md), [CHG-2026-11-30-image-verification](../changes/CHG-2026-11-30-image-verification.md): tenant images pinned by digest; CI verifies signatures and scans (negative test: tag, unsigned and vulnerable images all fail). **Enforced** since 2026-11-30 12:46Z: the drill rejects an unsigned image and a real signature from the wrong signer, in every tenant | Platform namespaces not verified. No SBOM check at admission. CI scans, but running images are not rescanned when new CVEs appear. production-debug v0.2.0 is vulnerable (SC-1) |
