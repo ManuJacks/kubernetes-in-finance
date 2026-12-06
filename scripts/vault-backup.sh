@@ -45,7 +45,8 @@ log() { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*"; }
 newest_epoch() { # dir: epoch of the newest automatic backup in it, or 0
   local f
   f="$(find "$1" -maxdepth 1 -name 'kif-vault-auto-*.snap.gpg' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1)"
-  [[ -n "$f" ]] && printf '%.0f\n' "${f%% *}" || echo 0
+  f="${f%% *}"                     # "<epoch>.<fraction>"
+  [[ -n "$f" ]] && echo "${f%%.*}" || echo 0   # truncate: never a time in the future
 }
 
 write_metrics() { # success(0|1)
