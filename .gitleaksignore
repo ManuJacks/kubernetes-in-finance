@@ -13,3 +13,8 @@
 8a6700005d6b14255ebe94c2c459ca5e5c2b1e6a:monitoring/prometheus/rules/api-availability-slo.yml:generic-api-key:62
 8a6700005d6b14255ebe94c2c459ca5e5c2b1e6a:monitoring/prometheus/rules/api-availability-slo.yml:generic-api-key:112
 8a6700005d6b14255ebe94c2c459ca5e5c2b1e6a:docs/observability/error-budget-policy.md:generic-api-key:110
+
+# A made-up AppRole secret ID in the backup tests (CHG-2026-12-06), in the
+# first commit only; generated at run time since the next commit. Never a
+# real credential.
+21b7ce042e9f7555b6ab61d85da315f503d79e6d:tests/test_vault_backup.py:generic-api-key:18
