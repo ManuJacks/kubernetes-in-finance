@@ -5,7 +5,7 @@
   all three tenants ONBOARDED
 - **Scope:** application tenants (`app-*` namespaces)
 - **Date:** 2026-11-30
-- ADR-009 is reserved for Vault auto-unseal (deferred).
+- ADR-009 is [Vault availability](ADR-009-vault-availability.md) (proposed 2026-12-06).
 
 ## Context
 

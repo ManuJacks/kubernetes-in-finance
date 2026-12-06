@@ -47,7 +47,8 @@ EST, from `journalctl --list-boots`). After the second boot Vault started at
 operator unsealed it at about 19:12. That gap is now closed by detection
 (`VaultSealed` pages after 1 minute), not by redundancy.
 Revisit when a second physical machine (or a cloud KMS for auto-unseal) is
-available.
+available. [ADR-009](ADR-009-vault-availability.md) sets the production
+design for availability and the lab's path toward it.
 
 ### Trust and TLS
 

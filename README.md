@@ -113,7 +113,7 @@ See the [Platform Architecture Overview](docs/architecture/overview.md).
 | Alerting | [ADR-006: Alerting policy](docs/decisions/ADR-006-alerting-policy.md) (accepted) |
 | Secrets management | [ADR-007: External Vault](docs/decisions/ADR-007-external-vault-secrets-management.md) |
 | Network policy | [ADR-008: Default deny with Cilium](docs/decisions/ADR-008-network-policy.md) (accepted) |
-| Vault auto-unseal | ADR-009: reserved; deferred ([CHG-2026-11-29](docs/changes/CHG-2026-11-29-vault-auto-unseal.md)) |
+| Vault availability | [ADR-009: HA and auto-unseal](docs/decisions/ADR-009-vault-availability.md) (**proposed**: production design and lab path; auto-unseal deferred, [CHG-2026-11-29](docs/changes/CHG-2026-11-29-vault-auto-unseal.md)) |
 | Tenant onboarding | [ADR-010: Golden-path onboarding](docs/decisions/ADR-010-golden-path-onboarding.md) (accepted) |
 | GitOps | [ADR-011: Flux applies the platform from `main`](docs/decisions/ADR-011-gitops-flux.md) (accepted) |
 | Image supply chain | [ADR-012: Signed images only, by digest](docs/decisions/ADR-012-image-verification.md) (accepted; enforced) |
