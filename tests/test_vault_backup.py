@@ -10,12 +10,14 @@ import re
 import shutil
 import subprocess
 import time
+import uuid
 
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SCRIPT = os.path.join(ROOT, "scripts", "vault-backup.sh")
-SECRET_ID = "s3cret-id-never-on-argv"
+# Made at run time, so no credential-like literal sits in the repository (gitleaks).
+SECRET_ID = "-".join(["fake", "approle", uuid.uuid4().hex])
 SNAPSHOT = b"raft-snapshot-bytes\x00\x01\x02" * 100
 
 FAKE_VAULT = r"""#!/usr/bin/env bash
