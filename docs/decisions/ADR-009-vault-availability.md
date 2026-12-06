@@ -52,6 +52,9 @@ that depends on it.
 
 ## Decision: production reference design
 
+This is for a team running the platform on real infrastructure. **None of
+it runs on the lab host**, which keeps one Vault (see Lab path).
+
 ### 1. Five Raft voters across three zones
 
 Integrated storage (Raft), the same as today, with **five voting nodes
@@ -187,42 +190,47 @@ The lab's limits:
   ([PRB-2026-11-22](../problems/PRB-2026-11-22-hypervisor-single-point-of-failure.md)).
 - **No cloud account:** the owner chose not to take one on (CHG-2026-11-29,
   2026-11-30).
-- **Memory:** host services get about 0.9 GiB in total
-  ([capacity model](../architecture/capacity-model.md)); Vault itself uses
-  about 65 MiB (measured 2026-12-06).
+- **Memory:** the host has room for **one Vault and no more** (owner,
+  2026-12-06). Host services get about 0.9 GiB in total
+  ([capacity model](../architecture/capacity-model.md)); on 2026-12-06 the
+  host had 4.5 GiB available with 9 GiB of swap in use.
 - **The error budget freeze.**
 
-So the lab shows the **mechanisms**, in drills, and states plainly that it
-does not show the **failure domains**:
+So the live lab keeps **one Vault**. The mechanisms are shown in a drill
+that runs on GitHub's runners, not on the host, and the lab states plainly
+that it does not show the **failure domains**:
 
 | Stage | What | Shows | Status |
 |---|---|---|---|
 | 0 | One node, Shamir, `VaultSealed` page, restore drill (115 s), dead man's switch | Detection and recovery | **Now** |
-| 1 | **HA and seal drill**, `scripts/drills/vault-ha-drill.sh` (proposed): five throwaway Vault containers on an isolated network, tmpfs only, dummy data. A sixth container gives transit auto-unseal, standing in for the KMS | R2 and R3 mechanics, measured: kill the leader and time the new election, show writes continue; stop three nodes and show writes stop; restart one and show it rejoins unsealed; migrate Shamir to the seal and back with recovery keys; take a snapshot from a standby. **Not** a failure domain | Proposed: the next build |
+| 1 | **HA and seal drill in CI**, `scripts/drills/vault-ha-drill.sh` (proposed), run by a GitHub Actions job: five throwaway Vault containers on an isolated network, tmpfs only, dummy data. A sixth container gives transit auto-unseal, standing in for the KMS | R2 and R3 mechanics, measured: kill the leader and time the new election, show writes continue; stop three nodes and show writes stop; restart one and show it rejoins unsealed; migrate Shamir to the seal and back with recovery keys; take a snapshot from a standby. **Not** a failure domain | Proposed: the next build |
 | 2 | Auto-unseal of the real Vault, by [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md) | R2 for real | Deferred: needs a cloud account |
 | 3 | Raft nodes on other machines (CHG-2026-11-29, "Later") | R3 for real | Out of scope until a second machine |
 | 4 | Vault Agent for production-debug when it reads Vault (ADR-007 item 3) | R7 | With that integration |
 
 **Stage 1 in detail:**
 
-- **No live change:** like the restore drill, it never touches the live
-  Vault, the cluster or the host's configuration, and leaves nothing behind.
-- **Cost:** about 6 × 65 MiB for a few minutes, inside the host reserve.
-- **Its own check:** a `self-test` mode runs it in CI, as the restore
-  drill's does.
-- **A metric:** `platform_drill_last_success{drill="vault_ha"}`, so it
-  joins `PlatformDrillOverdue`.
+- **Runs in CI only, never on the host:** a GitHub Actions job runs it on
+  every change to the drill or to Vault's configuration, and weekly. It
+  uses no host memory and never touches the live Vault, the cluster or the
+  host's configuration. It needs no secrets: every container is created
+  and destroyed within the job.
+- **Evidence:** each run writes its timings (leader election, rejoin,
+  migration) to the job summary. A failing run is detected like any CI
+  failure ([CHG-2026-12-05-ci-detection](../changes/CHG-2026-12-05-ci-detection.md)).
+- **The same versions as production:** the job uses the live Vault's
+  version (2.2.2), pinned by digest, so the drill proves the version that runs.
 - **Why transit in the drill:** it's the same `-migrate` procedure and the
   same recovery-key behaviour as a KMS seal, without a cloud account. The
-  drill states that the transit Vault sits on the same host and protects
+  drill states that the transit Vault sits on the same runner and protects
   nothing.
 
 ## Decisions needed from the owner
 
 1. **Accept the production reference design** (R1 to R8, sections 1 to 7)
    as the target that changes are measured against.
-2. **Approve Stage 1,** the HA and seal drill: repository and throwaway
-   containers only, off the API path (error budget freeze exception 3).
+2. **Approve Stage 1,** the HA and seal drill: repository and CI only, no
+   host memory, off the API path (error budget freeze exception 3).
 3. **Stage 2:** keep it deferred until a cloud account is acceptable
    (unchanged), or reopen that decision.
 
