@@ -14,7 +14,7 @@
 # etcd runs only on the control planes; workers have no use for etcdctl,
 # and a tool on a worker is one more way to reach etcd from a node that
 # holds no etcd data (PRB-2026-11-22-node-memory-exhaustion action 7).
-- name: etcd tools on the control planes
+- name: Install etcd tools on the control planes
   hosts: control_plane
   become: true
   gather_facts: true
