@@ -124,7 +124,7 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `NodeLossAlertNotVerified` | ticket | A page may be broken, but nothing is failing now |
 | `WorkloadRecoveryDrillOverdue` | ticket | Recovery evidence is stale |
 | `AlertmanagerDown` | ticket | Cannot page about itself; visible in Grafana. The external dead man's switch pages for it from outside |
-| `Watchdog` | heartbeat | Always firing; routed only to the heartbeat topic of the external dead man's switch ([CHG-2026-12-05-dead-mans-switch](../changes/CHG-2026-12-05-dead-mans-switch.md)). Never reaches a person |
+| `Watchdog` | heartbeat | Always firing; routed only to the dead man's switch: healthchecks.io ([CHG-2026-12-07-dead-mans-switch-healthchecks](../changes/CHG-2026-12-07-dead-mans-switch-healthchecks.md)) and the ntfy heartbeat topic of the GitHub backstop ([CHG-2026-12-05-dead-mans-switch](../changes/CHG-2026-12-05-dead-mans-switch.md)); never to a person |
 | `AlertNotificationsFailing` | ticket | Delivery degraded; visible in Grafana |
 | `KubeStateMetricsDown` | ticket | Monitoring blind spot |
 | `KubeNodeNotReady` | page | Redundancy gone; the next failure is an outage |

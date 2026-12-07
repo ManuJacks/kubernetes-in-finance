@@ -82,7 +82,20 @@ def test_watchdog_is_routed_to_the_heartbeat_receiver_only():
     assert first["receiver"] == "heartbeat"
     assert not first.get("continue", False), "the heartbeat must not also reach a person"
     receiver = next(r for r in config["receivers"] if r["name"] == "heartbeat")
-    assert receiver["webhook_configs"][0]["url_file"] == "/etc/alertmanager/secrets/heartbeat-url"
+    files = [w["url_file"] for w in receiver["webhook_configs"]]
+    # ntfy for the GitHub Actions backstop, healthchecks.io as the primary checker.
+    assert files == ["/etc/alertmanager/secrets/heartbeat-url", "/etc/alertmanager/secrets/healthchecks-ping-url"]
+    assert not any(w.get("send_resolved") for w in receiver["webhook_configs"])
+
+
+def test_alertmanager_gets_the_ping_url_and_the_announcer_gets_both_files():
+    role = os.path.join(ROOT, "ansible", "roles", "monitoring")
+    with open(os.path.join(role, "templates", "docker-compose.yml.j2"), encoding="utf-8") as handle:
+        assert "secrets/healthchecks-ping-url:/etc/alertmanager/secrets/healthchecks-ping-url:ro" in handle.read()
+    with open(os.path.join(role, "templates", "kif-sleep-announcer.service.j2"), encoding="utf-8") as handle:
+        unit = handle.read()
+    assert "secrets/heartbeat-topic-url" in unit
+    assert "secrets/healthchecks-ping-url" in unit and "secrets/healthchecks-api-key" in unit
 
 
 def test_heartbeat_rate_stays_well_inside_the_ntfy_free_tier():
@@ -98,3 +111,107 @@ def test_unconfigured_switch_warns_instead_of_failing(monkeypatch, capsys):
     monkeypatch.setenv("KIF_PAGE_URL", "")
     assert dms.main() == 0
     assert "not configured" in capsys.readouterr().out
+
+
+# --- The sleep announcer (CHG-2026-12-07-dead-mans-switch-healthchecks) -----
+ann_spec = importlib.util.spec_from_file_location(
+    "sleep_announcer", os.path.join(ROOT, "monitoring", "heartbeat", "sleep-announcer.py")
+)
+ann = importlib.util.module_from_spec(ann_spec)
+ann_spec.loader.exec_module(ann)  # imports no D-Bus at module level
+
+CHECK = "0b5a1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d"
+PING = f"https://hc-ping.com/{CHECK}"
+NTFY = "https://ntfy.example.invalid/kif-hb-test"
+KEY = "-".join(["fake", "hc", "key"])
+
+
+class FakeOpener:
+    """Records requests; fails the ones whose name is in `failing` (by URL)."""
+
+    def __init__(self, failing=()):
+        self.calls = []
+        self.failing = list(failing)
+
+    def __call__(self, request, timeout):
+        self.calls.append((request.get_method(), request.full_url, dict(request.header_items())))
+        if any(part in request.full_url for part in self.failing):
+            raise OSError("network is unreachable")
+
+        class Response:
+            def close(self):
+                pass
+
+        return Response()
+
+
+def config_files(tmp_path, with_hc=True):
+    paths = [tmp_path / "ntfy", tmp_path / "ping", tmp_path / "key"]
+    for path, value in zip(paths, (NTFY, PING, KEY)):
+        path.write_text(value + "\n")
+    return ["sleep-announcer.py"] + [str(p) for p in (paths if with_hc else paths[:1])]
+
+
+def test_ping_url_must_be_the_uuid_form():
+    assert ann.hc_check_uuid(PING) == CHECK
+    for bad in ("https://hc-ping.com/pingkey/my-slug", "http://hc-ping.com/" + CHECK, PING + "/fail"):
+        try:
+            ann.hc_check_uuid(bad)
+        except ValueError as err:
+            assert bad not in str(err), "the URL works like a credential: never in a message"
+        else:
+            raise AssertionError(bad)
+
+
+def test_suspend_pauses_the_check_and_tells_ntfy(tmp_path):
+    opener = FakeOpener()
+    results = ann.announce("suspend", "host going to sleep", config_files(tmp_path), opener=opener)
+    assert results == {"ntfy": "ok", "healthchecks pause": "ok"}
+    calls = {url: (method, headers) for method, url, headers in opener.calls}
+    assert calls[f"https://healthchecks.io/api/v3/checks/{CHECK}/pause"][0] == "POST"
+    assert calls[f"https://healthchecks.io/api/v3/checks/{CHECK}/pause"][1]["X-api-key"] == KEY
+    assert calls[NTFY][0] == "POST" and calls[NTFY][1]["Tags"] == "suspend"
+    assert PING not in calls, "a ping would un-pause the check"
+
+
+def test_wake_pings_the_check_without_the_api_key(tmp_path):
+    opener = FakeOpener()
+    results = ann.announce("resume", "host woke up", config_files(tmp_path), opener=opener)
+    assert results == {"ntfy": "ok", "healthchecks ping": "ok"}
+    [ping] = [c for c in opener.calls if c[1] == PING]
+    assert ping[0] == "GET" and "X-api-key" not in ping[2]
+
+
+def test_wake_retries_only_what_failed_until_the_network_is_up(tmp_path, capsys):
+    opener = FakeOpener(failing=["hc-ping.com"])
+    sleeps = []
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) == 2:
+            opener.failing.clear()  # the network came up
+
+    results = ann.announce("resume", "host woke up", config_files(tmp_path), attempts=12, retry_seconds=10, opener=opener, sleep=sleep)
+    assert results == {"ntfy": "ok", "healthchecks ping": "ok"}
+    assert sleeps == [10, 10]
+    assert sum(1 for c in opener.calls if c[1] == NTFY) == 1, "ntfy succeeded first time; not resent"
+    assert sum(1 for c in opener.calls if c[1] == PING) == 3
+
+
+def test_a_failure_is_logged_without_secrets(tmp_path, capsys):
+    opener = FakeOpener(failing=["healthchecks.io"])
+    results = ann.announce("suspend", "host going to sleep", config_files(tmp_path), opener=opener)
+    assert results["healthchecks pause"].startswith("failed:") and results["ntfy"] == "ok"
+    err = capsys.readouterr().err
+    assert "healthchecks pause: failed" in err
+    assert KEY not in err and CHECK not in err and NTFY not in err
+
+
+def test_without_healthchecks_files_only_ntfy_is_told(tmp_path):
+    opener = FakeOpener()
+    assert ann.announce("suspend", "host going to sleep", config_files(tmp_path, with_hc=False), opener=opener) == {"ntfy": "ok"}
+
+
+def test_a_hung_request_cannot_hold_the_sleep_lock_past_logind(tmp_path):
+    """logind waits at most 5 s (InhibitDelayMaxSec) for the delay lock."""
+    assert ann.TIMEOUT + 0.5 < 5

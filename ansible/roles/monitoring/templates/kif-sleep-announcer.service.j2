@@ -1,10 +1,11 @@
 # Dead man's switch: announce host sleep, shutdown and wake
-# (CHG-2026-12-05-dead-mans-switch). Needs python3-dbus and python3-gi.
+# (CHG-2026-12-05-dead-mans-switch, CHG-2026-12-07-dead-mans-switch-healthchecks).
+# Needs python3-dbus and python3-gi.
 [Unit]
 Description=Announce host sleep and wake to the KIF dead man's switch
 
 [Service]
-ExecStart=/usr/bin/python3 {{ monitoring_home }}/config/heartbeat/sleep-announcer.py {{ monitoring_home }}/secrets/heartbeat-topic-url
+ExecStart=/usr/bin/python3 {{ monitoring_home }}/config/heartbeat/sleep-announcer.py {{ monitoring_home }}/secrets/heartbeat-topic-url {{ monitoring_home }}/secrets/healthchecks-ping-url {{ monitoring_home }}/secrets/healthchecks-api-key
 Restart=always
 RestartSec=10
 
