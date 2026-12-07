@@ -173,3 +173,24 @@ def test_old_backups_are_pruned_but_the_newest_are_always_kept(env):
     assert len(left) == 8  # the new one plus the 7 newest old ones
     assert "kif-vault-auto-20261010T000000Z.snap.gpg" not in left
     assert all(os.path.exists(os.path.join(spool, f + ".sha256")) for f in left)
+
+
+def test_plays_without_become_override_the_inventory():
+    # ansible/inventory sets ansible_become: true for all hosts, and an
+    # inventory variable outranks the play keyword `become: false`. Playbook
+    # 19 shipped without the override and failed with "sudo: a password is
+    # required". Every play that means to run without sudo must also set the
+    # play variable, which outranks the inventory.
+    import glob
+
+    import yaml
+
+    missing = []
+    for path in sorted(glob.glob(os.path.join(ROOT, "ansible", "playbooks", "*.yml"))):
+        with open(path, encoding="utf-8") as handle:
+            plays = yaml.safe_load(handle) or []
+        for play in plays:
+            if isinstance(play, dict) and play.get("become") is False:
+                if (play.get("vars") or {}).get("ansible_become") is not False:
+                    missing.append(f"{os.path.basename(path)}: {play.get('name')}")
+    assert missing == []
