@@ -33,7 +33,7 @@ the throwaway Jenkins and registry containers.
 | RTO: workloads Ready, admission guard and grant reaper active | 2 h 30 min | |
 | RTO: Vault unsealed, Kubernetes logins work | 3 h | Needs the operator in person |
 | RPO: cluster state | 1 h | Hourly etcd snapshots |
-| RPO: Vault | Last Vault backup; must be newer than the last Vault change | Gap T4 |
+| RPO: Vault | Last Vault backup; must be newer than the last Vault change | Gap T4. Since 2026-12-07 automatic backups every 6 hours bound it to 6 h ([CHG-2026-12-06](../changes/CHG-2026-12-06-vault-automatic-backups.md)); after a Vault change, still take one by hand |
 
 Measured, not estimated: every phase in section 5 records start and end
 times in the timing sheet (section 7).

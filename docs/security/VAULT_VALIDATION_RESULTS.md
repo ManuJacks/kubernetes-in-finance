@@ -25,6 +25,8 @@ E = [2026-11-26 evidence](evidence/2026-11-26-vault-kubernetes-auth.md)
 | Kubernetes login and policies work after the 2026-12-01 seal and the unseal | Passed | [2026-12-05 evidence](evidence/2026-12-05-vault-smoke-after-unseal.md): `authenticated=true`, `lease_duration=900`, `200`/`403` | 2026-12-05 |
 | Encrypted backup on removable media | Passed | `kif-vault-20261127T054931Z.snap.gpg`, SHA-256 verified, gpg AES256 | 2026-11-27 |
 | Independent snapshot restore succeeds | Passed (run 2; run 1 failed on a drill defect) | [restore drill results](../runbooks/vault-restore-drill.md#results): 6/6 checks, 96 s incl. human steps | 2026-11-27 |
+| Automatic encrypted backup, copied and checked on removable media | Passed | [CHG-2026-12-06](../changes/CHG-2026-12-06-vault-automatic-backups.md#implementation-record) V1: snapshot written, encrypted, SHA-256 verified on the USB disk, token revoked | 2026-12-07 |
+| The host cannot decrypt its own backups; the backup credential cannot read secrets | Passed | [CHG-2026-12-06](../changes/CHG-2026-12-06-vault-automatic-backups.md#implementation-record) V2 (`No secret key`) and V3 (AppRole `vault-backup`: `403` on the smoke-test secret, `read` only on `sys/storage/raft/snapshot`) | 2026-12-07 |
 
 Never include JWTs, Vault tokens, SecretIDs, or secret values in this record.
 

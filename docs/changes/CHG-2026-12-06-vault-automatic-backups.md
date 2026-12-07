@@ -13,7 +13,7 @@ Written with the production-debug Change template
 | Risk | **Low.** Nothing restarts Vault, so nothing can seal it. A new credential exists on the host, and it can only take a snapshot, which opens only with 3 of 5 unseal shares (never on the host). Load: one snapshot of about 40 KB every 6 hours |
 | Error budget at approval | **Exhausted**, −99.3 min (2026-12-06 17:04Z). Allowed under freeze exception 3: off the API path (Vault runs on the host, outside the Kubernetes API's path), and undone in one step (disable the timer) |
 | Requested by | Platform owner, 2026-12-06 ("Can we not backup vault regularly ... so we mitigate this risk?", then "make the backup pr"); prepared by Claude |
-| Status | **Implemented 2026-12-07** by the owner (steps 1 to 5). V1 (except the revoke line, fixed after), V2, V3, V6 pass; **open: V4 (restore drill, by 2026-12-19), V5 (a run after a suspend)**. See Implementation record |
+| Status | **Implemented 2026-12-07** by the owner (steps 1 to 5). V1, V2, V3, V6 pass; **open: V4 (restore drill, by 2026-12-19), V5 (a run after a suspend)**. See Implementation record |
 
 ## Justification
 
@@ -128,7 +128,7 @@ Steps 1 to 5 done by the owner by 2026-12-07 01:48Z. Checks by Claude
 
 | Test | UTC | Result |
 |---|---|---|
-| V1 | 12-07 01:48 | **Pass, except the revoke line** (defect above). `kif-vault-auto-20261207T014846Z.snap.gpg`, 48,418 bytes, with `.sha256`, in the spool and on the USB disk. The USB copy passes `sha256sum -c` and is byte-identical to the spool copy. Metrics: `last_run_success 1`, `spool_files 1`, USB timestamp equal to the backup's. The journal shows login, snapshot, encryption, write and USB copy, but not the revoke. The next run after this fix is deployed closes it |
+| V1 | 12-07 01:48, 03:14 | **Pass.** At 01:48 all but the revoke line (defect above). At 03:14, after the fix was deployed (playbook 19, 1 change), a run started by hand logged `wrote kif-vault-auto-20261207T031437Z.snap.gpg` (46,302 bytes), `copied ... to the USB disk` and `token revoked`; result `success`. The first run: `kif-vault-auto-20261207T014846Z.snap.gpg`, 48,418 bytes, with `.sha256`, in the spool and on the USB disk. The USB copy passes `sha256sum -c` and is byte-identical to the spool copy. Metrics: `last_run_success 1`, `spool_files 1`, USB timestamp equal to the backup's. The journal shows login, snapshot, encryption, write and USB copy, but not the revoke |
 | V2 | 12-07 ~02:00 | **Pass.** `gpg --homedir ~/.config/kif-vault-backup/gnupg --decrypt` fails with `No secret key`. The packet is public-key encrypted (cv25519 subkey of the backup key), and the host's gpg home holds no private keys |
 | V3 | 12-07, owner | **Pass.** Logged in as the AppRole (`token lookup`: `approle`, policies `default`, `vault-backup`). `vault read secret/data/production-debug/application/smoke-test`: 403 permission denied, exit 2. `token capabilities`: `deny` on that secret, `read` on `sys/storage/raft/snapshot`. Token revoked afterwards |
 | V4 | | **Open**, due by 2026-12-19. The 12-05 manual backup stays on the USB disk until it passes |

@@ -1,6 +1,6 @@
 # ADR-005: GitHub Actions for CI/CD and Platform Orchestration
 
-- **Status:** Accepted — amended 2026-11-21 (validation implemented; deployment deferred)
+- **Status:** Accepted — amended 2026-11-21 (validation implemented; deployment deferred). Since 2026-11-30 Kubernetes objects are pulled from `main` by Flux ([ADR-011](ADR-011-gitops-flux.md)), so CI still never connects to the cluster; GitHub Actions also runs the dead man's switch backstop ([CHG-2026-12-05](../changes/CHG-2026-12-05-dead-mans-switch.md))
 - **Date:** 2026-11-05
 
 ## Context

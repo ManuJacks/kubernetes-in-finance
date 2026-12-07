@@ -8,7 +8,7 @@ The aim is to keep configuration from being mistaken for capability. A
 capability that exists in code but has never been exercised is recorded
 as *Implemented*, not as done.
 
-Last reviewed: 2026-11-30, in a full document review after Flux, image verification and the [error budget policy](../observability/error-budget-policy.md) went live.
+Last reviewed: 2026-12-07, in a full document review after automatic Vault backups went live and the dead man's switch moved to healthchecks.io. Previous: 2026-11-30, after Flux, image verification and the [error budget policy](../observability/error-budget-policy.md) went live.
 
 ## States
 
@@ -75,7 +75,7 @@ Rules:
 | Diagnostic access: allowlisted, expiring grants, enforced at admission, reaped in-cluster | **Proven** | production-debug [admission policy guide](https://github.com/ManuJacks/production-debug/blob/main/docs/security/admission-policy-guide.md): 27 live cases on this cluster; the reaper removed a real 5-minute grant; both passed again after the DR | — |
 | Tenant namespaces: Pod Security `restricted` and quotas | **Proven** | Live rejections recorded on 2026-11-30: a privileged pod refused by Pod Security `restricted`, and a team's allow-all NetworkPolicy refused by `kif-tenant-guard`, in every tenant ([evidence](../security/evidence/2026-11-30-golden-path-onboarding.md)); `tests/test_tenant_namespaces.py` | `TenantQuotaNearlyFull` has not fired on a real tenant |
 | Vault for secrets, with Kubernetes auth and short-lived tokens | **Proven** | [Vault validation results](../security/VAULT_VALIDATION_RESULTS.md): 13/13 with evidence, including a login 43 h after configuration; passed again after the DR | — |
-| Vault backup and restore | **Proven** | [Restore drill](../runbooks/vault-restore-drill.md#results); restored from the USB snapshot in the DR | One backup copy only (see Recovery) |
+| Vault backup and restore | **Proven** | [Restore drill](../runbooks/vault-restore-drill.md#results); restored from the USB snapshot in the DR. Since 2026-12-07, automatic encrypted backups every 6 hours to the host and the USB disk ([CHG-2026-12-06](../changes/CHG-2026-12-06-vault-automatic-backups.md)): the host cannot decrypt them, and the backup credential cannot read secrets (V2, V3) | No automatic backup restored yet (V4, due 2026-12-19). All copies are in one place (see Recovery) |
 | Vault survives a restart without a human (auto-unseal) | **Designed** | [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md): planned, **deferred** 2026-11-30 (needs a cloud KMS account, not wanted for now). [ADR-009](../decisions/ADR-009-vault-availability.md) accepts one node | Any restart seals Vault until 3 of 5 shares are entered; `VaultSealed` notifies |
 | Vault high availability | **Boundary** | [ADR-009](../decisions/ADR-009-vault-availability.md): one node, single point of failure accepted by the owner 2026-12-06 (memory for one Vault, one host, one operator) | A Vault restart or host loss stops new Vault logins until the operator unseals or restores. Not production ready in this respect |
 | Kubernetes API audit logging | **Proven** | [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md) and [evidence](../security/evidence/2026-11-27-apiserver-audit.md): grant, revoke, allowed and denied reads attributed; re-applied in the DR | Logs stay on each control plane; no central collection |
@@ -101,14 +101,14 @@ Rules:
 |---|---|---|---|
 | Hourly etcd snapshots with the cluster PKI encrypted alongside | **Proven** | Used in the [2026-11-29 DR](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29): measured RPO 14 min 33 s against a 1 h target | — |
 | Full-platform disaster recovery | **Proven** | [DR results 2026-11-29](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29): from "go", API 50 min, Vault 60 min (targets 2 h and 3 h); compared object by object with the state before | Includes fixing seven defects (T18–T24) mid-run |
-| Backups separated from the primary failure domain | **Tested** (partial) | Vault snapshot, DR key and host PKI on a USB disk; the [DR](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29) restored from it | One disk only ([finding T12](../dr/DR-PLAN-full-platform.md#8-tabletop-findings-2026-11-27)); etcd snapshots stay on the same host |
+| Backups separated from the primary failure domain | **Tested** (partial) | Vault snapshot, DR key and host PKI on a USB disk; the [DR](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29) restored from it. Automatic Vault backups are copied to the same disk and checked | One disk only ([finding T12](../dr/DR-PLAN-full-platform.md#8-tabletop-findings-2026-11-27)); etcd snapshots stay on the same host |
 
 ### Change and delivery
 
 | Capability | State | Evidence | Gap |
 |---|---|---|---|
-| CI validation on every change | **Proven** | [GitHub Actions](../../.github/workflows/ci.yml): lint, playbook syntax, Terraform, ShellCheck, pytest, Prometheus rule tests, secret scan, on every push and pull request | — |
-| Recorded changes with review | **Proven** | [docs/changes](../changes/): risk, backout and test plan, with a post-implementation review (e.g. [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md)) | Approval is a person in the session, not a tool gate |
+| CI validation on every change | **Proven** | [GitHub Actions](../../.github/workflows/ci.yml): lint, playbook syntax, Terraform, ShellCheck, pytest, Prometheus and Alertmanager tests, image supply chain, secret scan and a change-record check, on every push and pull request; 7 of these are required on `main` | — |
+| Recorded changes with review | **Proven** | [docs/changes](../changes/): risk, backout and test plan, with a post-implementation review (e.g. [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md)) | Since 2026-12-05 CI fails a pull request that changes platform code without a change record ([GOVERNANCE_MODEL](../../GOVERNANCE_MODEL.md)); approval itself is still a person, not a tool gate. Scripts outside `scripts/dr/` are not covered by that check |
 | Golden-path tenant onboarding: one request generates namespace, quota, RBAC, network policy, Vault role and alerts | **Proven** | [ADR-010](../decisions/ADR-010-golden-path-onboarding.md), applied by [CHG-2026-11-30](../changes/CHG-2026-11-30-golden-path-onboarding.md). New tenant `app-team-c` **ONBOARDED** by `scripts/drills/tenant-onboarding.sh`: Pod Security, quota, team RBAC, network containment and Vault (own path allowed, other tenant 403) ([evidence](../security/evidence/2026-11-30-golden-path-onboarding.md)); the generator is checked in CI | Team access proven by impersonation only: no team client certificates are issued yet. Applied by hand until Flux |
 | GitOps reconciliation and drift detection | **Proven** | [CHG-2026-11-30-flux-gitops](../changes/CHG-2026-11-30-flux-gitops.md): Flux applies admission, network policy and tenants from `main`. `scripts/drills/gitops-drift.sh` changed a quota and deleted a RoleBinding and the admission guard binding: all put back by the scheduled run in 219–239 s, without forcing a reconcile | Kubernetes objects only: Ansible, Terraform, monitoring and Vault are still applied by hand. No alert yet if a Kustomization stays failed (no notification-controller) |
 | Separation of duties enforced by tooling | **Tested** | [CHG-2026-11-30-branch-protection](../changes/CHG-2026-11-30-branch-protection.md): `main` needs a pull request and green CI in both repositories, enforced for administrators; a direct push was rejected (GH006) | One maintainer: 0 required approvals, so no second reviewer. Vault and host steps use personal credentials outside GitHub |
@@ -141,9 +141,16 @@ branch protection ([CHG-2026-11-30](../changes/CHG-2026-11-30-branch-protection.
 image verification, enforced ([CHG-2026-11-30](../changes/CHG-2026-11-30-image-verification.md));
 error budget policy ([CHG-2026-11-30](../changes/CHG-2026-11-30-realistic-error-budget.md)).
 
-Deferred: Vault auto-unseal and the external dead man's switch
+Done since: the external dead man's switch
+([CHG-2026-12-05](../changes/CHG-2026-12-05-dead-mans-switch.md), moving to
+healthchecks.io in [CHG-2026-12-07](../changes/CHG-2026-12-07-dead-mans-switch-healthchecks.md))
+and automatic Vault backups
+([CHG-2026-12-06](../changes/CHG-2026-12-06-vault-automatic-backups.md)).
+
+Deferred: Vault auto-unseal
 ([CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md)), until a
-cloud KMS account is acceptable.
+cloud KMS account is acceptable. Vault high availability is a boundary, not
+deferred work ([ADR-009](../decisions/ADR-009-vault-availability.md)).
 
 ## Keeping this current
 

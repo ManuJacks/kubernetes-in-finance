@@ -1,6 +1,6 @@
 # ADR-002: Separate Infrastructure Provisioning and Configuration Management
 
-- **Status:** Proposed
+- **Status:** In use since 2026-11-02: Terraform and Ansible build and configure the platform. Never formally marked Accepted; status corrected in the 2026-12-07 document review
 - **Date:** 2026-11-02
 
 ## Context
