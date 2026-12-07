@@ -32,7 +32,9 @@ case "$1 $2" in
     [[ "${FAKE_VAULT_FAIL:-}" == snapshot ]] && { echo "Vault is sealed" >&2; exit 2; }
     [[ "$VAULT_TOKEN" == hvs.faketoken ]] || exit 2
     cp "$FAKE_SNAPSHOT" "$5" ;;
-  "token revoke") echo "revoked" >> "$FAKE_VAULT_LOG" ;;
+  "token revoke")
+    [[ "${FAKE_VAULT_FAIL:-}" == revoke ]] && { echo "connection refused" >&2; exit 2; }
+    echo "revoked" >> "$FAKE_VAULT_LOG" ;;
   *) exit 1 ;;
 esac
 """
@@ -116,6 +118,16 @@ def test_secret_id_never_reaches_a_command_line_and_the_token_is_revoked(env):
     log = open(env["FAKE_VAULT_LOG"]).read()
     assert SECRET_ID not in log and "hvs.faketoken" not in log
     assert "token revoke -self" in log and "revoked" in log
+
+
+def test_the_journal_shows_whether_the_token_was_revoked(env):
+    ok = run(env)
+    assert ok.returncode == 0 and "token revoked" in ok.stdout
+    # A failed revoke is visible, but the backup it follows still counts.
+    failed = run(env, FAKE_VAULT_FAIL="revoke")
+    assert failed.returncode == 0
+    assert "token revoke failed" in failed.stdout and "token revoked" not in failed.stdout
+    assert metrics(env)["vault_backup_last_run_success"] == 1
 
 
 def test_no_plaintext_is_left_behind(env):
