@@ -112,7 +112,7 @@ node-exporter does not return `node_memory_MemAvailable_bytes`.
 
 | # | Test | Pass when |
 |---|---|---|
-| D1 | CI: `promtool test rules` with `detection-actions.test.yml` (multipassd ticket within 2 minutes; collector stale; worker2's 2026-11-22 memory replayed, which the old rule missed; one alert per node; settling period replayed on the same timeline, quiet at 26 and 45 minutes, firing at 51; coverage over a 2-hour sleep). `tests/test_detection_actions.py`. The settling and memory tests were checked to fail against the old rules | CI green |
+| D1 | CI: `promtool test rules` with `detection-actions.test.yml`, and `rules.test.yml`, whose Pending-pod case is split from its node outage (it now stays quiet during one) (multipassd ticket within 2 minutes; collector stale; worker2's 2026-11-22 memory replayed, which the old rule missed; one alert per node; settling period replayed on the same timeline, quiet at 26 and 45 minutes, firing at 51; coverage over a 2-hour sleep). `tests/test_detection_actions.py`. The settling and memory tests were checked to fail against the old rules | CI green |
 | D2 | After step 2: `up{job="cluster-nodes"}` | 1 for both workers |
 | D3 | After step 3: `kif_host_unit_active{unit="snap.multipass.multipassd.service"}`; `systemctl --user list-timers kif-host-units.timer` | 1; the timer is listed with a next run under 30 s away |
 | D4 | One hour after step 3: firing alerts | No new alert; `ClusterNodeExporterDown` and `HostUnitStateUnknown` inactive |

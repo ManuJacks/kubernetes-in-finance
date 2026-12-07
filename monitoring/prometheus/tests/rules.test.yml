@@ -498,18 +498,12 @@ tests:
             exp_annotations:
               summary: "apps/web-2 container web cannot be created (CreateContainerConfigError)."
               runbook: docs/runbooks/kubernetes-workloads.md
+      # A Pending pod while a node is NotReady is a symptom of the node page:
+      # quiet until 15 minutes after recovery (settling period,
+      # CHG-2026-12-07-overdue-detection-actions). Healthy nodes: next test.
       - eval_time: 15m
         alertname: KubePodStuckPending
-        exp_alerts:
-          - exp_labels:
-              severity: ticket
-              job: kube-state-metrics
-              namespace: apps
-              pod: big-1
-              phase: Pending
-            exp_annotations:
-              summary: "apps/big-1 has been Pending for 10 minutes (unschedulable, or waiting on a volume)."
-              runbook: docs/runbooks/kubernetes-workloads.md
+        exp_alerts: []
       - eval_time: 15m
         alertname: KubeNodeNotReady
         exp_alerts:
@@ -521,6 +515,30 @@ tests:
               status: "true"
             exp_annotations:
               summary: "Node tf-ha-worker1 has been NotReady for 5 minutes."
+              runbook: docs/runbooks/kubernetes-workloads.md
+
+  # A stuck Pending pod with every node Ready tickets after 10 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_status_phase{job="kube-state-metrics", namespace="apps", pod="big-1", phase="Pending"}'
+        values: '1x20'
+      - series: 'kube_node_status_condition{job="kube-state-metrics", node="tf-ha-worker1", condition="Ready", status="true"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: KubePodStuckPending
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: KubePodStuckPending
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: kube-state-metrics
+              namespace: apps
+              pod: big-1
+              phase: Pending
+            exp_annotations:
+              summary: "apps/big-1 has been Pending for 10 minutes (unschedulable, or waiting on a volume)."
               runbook: docs/runbooks/kubernetes-workloads.md
 
   # Controllers short of replicas; a fully available Deployment is quiet.
