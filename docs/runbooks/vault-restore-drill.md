@@ -5,6 +5,12 @@ backup held on separate media, and measure how long that takes, including
 the human steps. ADR-007 calls recoverability a principle; this drill is
 what makes it a fact.
 
+Backups are also taken automatically every 6 hours, encrypted to a backup
+public key ([automatic backups](vault-automatic-backups.md)). To restore one
+of those, see [that runbook](vault-automatic-backups.md#restore-an-automatic-backup):
+the drill is the same, but gpg asks for the private key from KeePassXC
+instead of a backup passphrase.
+
 No restore-time target is set yet. Baseline from the first successful
 production run (2026-11-27): **96 s** from start to verified restore, about
 75 s of it human input. A target follows from a few more runs, not from one.

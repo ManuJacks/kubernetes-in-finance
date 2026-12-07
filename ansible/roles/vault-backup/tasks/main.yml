@@ -1,0 +1,98 @@
+---
+- name: Require the backup public key and its fingerprint
+  ansible.builtin.assert:
+    that:
+      - vault_backup_gpg_recipient is match('^[0-9A-F]{40}$')
+      - vault_backup_gpg_public_key | length > 0
+    fail_msg: >-
+      Set vault_backup_gpg_public_key (the exported .asc) and
+      vault_backup_gpg_recipient (its 40-hex fingerprint, upper case).
+      See CHG-2026-12-06-vault-automatic-backups, step 1.
+
+- name: Create the backup directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ vault_backup_config_dir }}"
+    - "{{ vault_backup_config_dir }}/gnupg"
+    - "{{ vault_backup_spool }}"
+
+- name: Check the AppRole credential files written by the operator
+  ansible.builtin.stat:
+    path: "{{ vault_backup_config_dir }}/{{ item }}"
+  loop: [role-id, secret-id]
+  register: vault_backup_credentials
+
+- name: Require both credential files, readable only by their owner
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.stat.mode == '0600'
+    fail_msg: >-
+      {{ item.item }} must exist in {{ vault_backup_config_dir }} with mode 0600
+      (CHG-2026-12-06-vault-automatic-backups, step 2).
+  loop: "{{ vault_backup_credentials.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Import the backup public key into the backup's own gpg home
+  ansible.builtin.command:
+    argv: [gpg, --homedir, "{{ vault_backup_config_dir }}/gnupg", --batch, --import, "{{ vault_backup_gpg_public_key }}"]
+  register: vault_backup_import
+  changed_when: "'not changed' not in vault_backup_import.stderr"
+
+- name: List the keys in the backup's gpg home
+  ansible.builtin.command:
+    argv: [gpg, --homedir, "{{ vault_backup_config_dir }}/gnupg", --batch, --with-colons, "{{ item }}"]
+  loop: [--list-keys, --list-secret-keys]
+  register: vault_backup_keys
+  changed_when: false
+  when: not ansible_check_mode   # --check skips the import, so there is nothing to list yet
+
+- name: Require the right public key and no private key on this host
+  ansible.builtin.assert:
+    that:
+      - ('fpr:::::::::' ~ vault_backup_gpg_recipient ~ ':') in vault_backup_keys.results[0].stdout
+      - vault_backup_keys.results[1].stdout | trim | length == 0
+    fail_msg: >-
+      The backup gpg home must hold the public key {{ vault_backup_gpg_recipient }}
+      and no private key: this host may write backups but must not read them.
+  when: not ansible_check_mode
+
+- name: Install the backup script
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../scripts/vault-backup.sh"
+    dest: "{{ vault_backup_bin }}"
+    mode: "0755"
+
+- name: Write the backup settings
+  ansible.builtin.template:
+    src: backup.env.j2
+    dest: "{{ vault_backup_config_dir }}/backup.env"
+    mode: "0600"
+
+- name: Create the systemd user unit directory if missing
+  ansible.builtin.file:
+    path: "{{ ansible_env.HOME }}/.config/systemd/user"
+    state: directory
+    mode: "0775"   # as the desktop creates it; 13-monitoring.yml uses it too
+
+- name: Install the backup service and timer (user units)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ansible_env.HOME }}/.config/systemd/user/{{ item }}"
+    mode: "0644"
+  loop:
+    - kif-vault-backup.service
+    - kif-vault-backup.timer
+
+- name: Enable the backup timer
+  ansible.builtin.systemd_service:
+    name: kif-vault-backup.timer
+    scope: user
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: not ansible_check_mode   # under --check the unit files above were not written
