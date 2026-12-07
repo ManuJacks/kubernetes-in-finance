@@ -9,7 +9,7 @@
 # on the API path. When the budget is at least Low, a change adds
 # control_plane here and to the cluster-nodes scrape job together
 # (tests/test_detection_actions.py keeps the two in step).
-- name: node-exporter on cluster nodes
+- name: Node-exporter on cluster nodes
   hosts: workers
   become: true
   gather_facts: false
