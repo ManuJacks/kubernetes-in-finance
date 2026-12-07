@@ -1,7 +1,9 @@
 # ADR-007: Centralized secrets management with external HashiCorp Vault
 
 - **Status:** Accepted. Kubernetes authentication implemented and validated
-  2026-11-26; backup/restore, audit evidence and monitoring outstanding
+  2026-11-26; backup and restore, audit evidence and monitoring done since
+  (see Outstanding work); availability decided in
+  [ADR-009](ADR-009-vault-availability.md) (one node)
 - **Scope:** Kubernetes-in-Finance (KIF) and the production-debug platform
 - **Date:** 2026-11-26
 
@@ -90,8 +92,9 @@ This is a single-operator lab: one person holds every share. The 3-of-5
 threshold therefore protects against losing individual shares, not against
 a single insider. With more operators, shares would be split across people
 so that no one person can unseal alone. The initial Raft snapshot was
-created at `~/vault-backups/kif-vault-initial.snap`, but independent encrypted
-backup and restore testing remain outstanding.
+created at `~/vault-backups/kif-vault-initial.snap`. Independent encrypted
+backups and a timed restore have existed since 2026-11-27, and automatic
+backups every 6 hours since 2026-12-07 (Outstanding work, item 4).
 
 ### TokenReview credential
 
@@ -149,7 +152,8 @@ cross-boundary denial proven (200 / 403).
 
 1. Switch the Vault config to the long-lived TokenReview credential
    (manual step, [CHG-2026-11-26](../changes/CHG-2026-11-26-vault-kubernetes-auth.md)).
-   Done 2026-11-27; the 24-hour login re-run is still due.
+   Done 2026-11-27, and logins still worked more than 24 hours later
+   ([results](../security/VAULT_VALIDATION_RESULTS.md)).
 2. Capture Vault audit-log evidence for auth and read events.
    Done 2026-11-27 ([evidence](../security/evidence/2026-11-27-vault-tokenreview-credential.md) §4).
 3. Integrate the production-debug workload (today only the smoke test uses
@@ -159,12 +163,15 @@ cross-boundary denial proven (200 / 403).
    Done 2026-11-27 for data
    ([drill](../runbooks/vault-restore-drill.md)): encrypted backup on a USB
    disk, restore into an isolated instance 6/6 checks in 96 s (run 1 failed
-   on a check defect). Host rebuild remains open (item 8).
+   on a check defect). Restored again in the 2026-11-29 DR. Since
+   2026-12-07, automatic encrypted backups every 6 hours
+   ([CHG-2026-12-06](../changes/CHG-2026-12-06-vault-automatic-backups.md)).
 5. Add Vault monitoring and alerting under ADR-006.
    Done 2026-11-27: blackbox probe of `/v1/sys/health`, alerts `VaultSealed`,
    `VaultUnavailable` (page), `VaultProbeAbsent`,
-   `VaultCertificateExpiringSoon` (ticket). Not covered: Prometheus itself
-   failing (needs the external dead man's switch, ADR-006).
+   `VaultCertificateExpiringSoon` (ticket). Prometheus itself failing is
+   covered since 2026-12-05 by the external dead man's switch
+   ([CHG-2026-12-05](../changes/CHG-2026-12-05-dead-mans-switch.md)).
 6. Implement audit log rotation and protection.
 7. Set an `audience` on the `prod-debug` role (Vault warns that none is
    configured; it narrows which JWTs the role accepts).
@@ -174,7 +181,8 @@ cross-boundary denial proven (200 / 403).
    rebuilds the package, configuration and directories; the unit is the
    package default. TLS material stays out of the repository. Since
    2026-11-28 it is backed up, with the KIF CA, as an encrypted archive on
-   the USB disk ([DR plan](../dr/DR-PLAN-full-platform.md), T6).
+   the USB disk ([DR plan](../dr/DR-PLAN-full-platform.md), T6). Used to
+   rebuild the Vault host in the 2026-11-29 DR (T5 closed).
 
 ## Principles
 

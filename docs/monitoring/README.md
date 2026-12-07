@@ -54,7 +54,8 @@ Alertmanager `group_wait` (30 s) and ntfy delivery.
 | **RPO**: at most 1 h of etcd data loss | Age of the newest snapshot in the NFS backup store (`/srv/k8s-etcd-backups`), using file modification time | Page at 90 min; page if the store is empty; ticket if the collector stops reporting |
 | **Backup success** | Per-node status file written by every backup attempt | Ticket if a node's last attempt failed, or it has not attempted for 2 h |
 | **RTO evidence** | `scripts/drills/etcd-restore-drill.sh`: timed isolated restore of the newest snapshot, weekly | Ticket if the last drill failed or none ran in 8 days |
-| **Alerting pipeline** | Alertmanager reachability and failed-delivery counter | Ticket (visible in Grafana even when delivery is broken) |
+| **Alerting pipeline** | Alertmanager reachability and failed-delivery counter; an always-firing `Watchdog` heartbeat to an external dead man's switch ([CHG-2026-12-05](../changes/CHG-2026-12-05-dead-mans-switch.md), [CHG-2026-12-07](../changes/CHG-2026-12-07-dead-mans-switch-healthchecks.md)) | Ticket (visible in Grafana even when delivery is broken); the dead man's switch pages from outside the host if the heartbeat stops without a clean suspend |
+| **Vault backups** | Textfile metrics written by every automatic backup run: last run, last success, newest copy on the USB disk ([runbook](../runbooks/vault-automatic-backups.md)) | Ticket if no backup for 13 h, if the job has gone silent (age unknown), or if the USB copy is older than 7 days |
 | **Workload health** | kube-state-metrics in the cluster, scraped through the API server proxy: node Ready condition, container waiting/termination reasons, pod phase, controller replica counts, Jobs, PVCs | Page on a NotReady node or an OOM kill; ticket on crash loops, image pull or config errors, Pending pods or PVCs, controllers short of replicas, failed Jobs, or kube-state-metrics itself missing ([runbook](../runbooks/kubernetes-workloads.md)) |
 | **production-debug incident sessions**: 99% of the AI's valid tool calls succeed, 99% within 2.5 s, over 30 days (production-debug `docs/SLO.md`) | The MCP pod's `metrics` container, discovered through the Kubernetes API and scraped through the API server proxy only while a session exists ([CHG-2026-12-05](../changes/CHG-2026-12-05-production-debug-slo.md)) | Page on a fast budget burn during an incident, or a session 15 minutes from its deadline; tickets for slow erosion, latency, rate limiting, a damaged log, or metrics down ([runbook](../runbooks/production-debug-incident-sessions.md)) |
 | **CI**: the lab's Jenkins builds | Jenkins Prometheus plugin (job `jenkins`, `http://127.0.0.1:8080/prometheus/`), and kube-state-metrics for agent pods that failed to pull and are already gone ([CHG-2026-12-05-ci-detection](../changes/CHG-2026-12-05-ci-detection.md)) | Tickets: a job's latest build failed or was aborted, a short-lived pod failed to pull, or the Jenkins scrape is down ([runbook](../runbooks/ci-jenkins.md)) |
@@ -86,10 +87,11 @@ this lab platform, not a commitment for production.
 | Data loss (any failure requiring etcd restore) | **RPO 1 h** | Newest snapshot age (continuous) | `EtcdBackupRPOAtRisk`, dashboard |
 | One load balancer fails | **RTO 30 s** | 3.6 s (crash), 5.3 s (HAProxy failure) | [Game day](../gameday/2026-11-21-api-availability.md) E1, E2c |
 | One control-plane node fails | **RTO 60 s** | No full outage; 16 s of partial failure | Game day E3 |
-| Full cluster restore from snapshot | **Not set** | Not yet exercised | Isolated restore only (1.9 s): drill metrics |
+| Full cluster restore from snapshot | **RTO 2 h** (API), 3 h (Vault) | 50 min and 60 min in the 2026-11-29 DR | [DR results](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29) |
+| Vault data loss | **RPO 6 h** (since 2026-12-07) | Age of the newest automatic backup (continuous) | `VaultBackupStale` (ticket at 13 h), `VaultBackupUnknown`; [CHG-2026-12-06](../changes/CHG-2026-12-06-vault-automatic-backups.md) |
 
-The full-cluster RTO is deliberately undefined until a full restore drill has
-been timed; an objective without evidence would be a guess.
+The full-cluster RTO was left undefined until a full restore had been
+timed; the 2026-11-29 DR timed it (KPI 7).
 
 ## What this does not claim
 

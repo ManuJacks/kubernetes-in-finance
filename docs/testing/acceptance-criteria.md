@@ -181,9 +181,13 @@ validation evidence and known limitations are documented.
       _Evidence: `docs/runbooks/`, `docs/incidents/`._
 - [ ] Monitoring failures are detectable.
       _Partial: a missing probe and a stale backup collector raise tested
-      alerts; failure of Prometheus itself is not detected. An external dead
-      man's switch is planned in [CHG-2026-11-29](../changes/CHG-2026-11-29-vault-auto-unseal.md)
-      but deferred._
+      alerts. Failure of Prometheus, Alertmanager or the host is detected
+      by an external dead man's switch, live since 2026-12-05: a stopped
+      Alertmanager paged the phone
+      ([CHG-2026-12-05](../changes/CHG-2026-12-05-dead-mans-switch.md), T5).
+      Its GitHub checker runs only every 6 to 8.5 hours, so detection is
+      slow until [CHG-2026-12-07](../changes/CHG-2026-12-07-dead-mans-switch-healthchecks.md)
+      (healthchecks.io, about 35 minutes) is applied and tested._
 
 ## 9. Disaster Recovery and Resilience
 

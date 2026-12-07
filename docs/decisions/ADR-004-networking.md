@@ -1,6 +1,6 @@
 # ADR-004: Kubernetes and Infrastructure Networking
 
-- **Status:** Accepted — infrastructure networking and Kubernetes API endpoint deployed; core pod networking validated; Service routing and NetworkPolicy validation pending
+- **Status:** Accepted — infrastructure networking and Kubernetes API endpoint deployed; pod networking, NetworkPolicy enforcement and Hubble validated; ClusterIP Service routing and cross-namespace DNS still pending (2026-12-07)
 - **Date:** 2026-11-02
 
 ## Context
@@ -158,10 +158,10 @@ Trade-offs:
 11. **Complete:** Validate VXLAN transport and preservation of original node source addresses.
 12. **Complete:** Deploy Ansible-managed host NAT exemption reconciliation and verify idempotency, rule ordering and persistence after host reboot.
 13. **Pending:** Validate Kubernetes Service routing.
-14. **Pending:** Validate cluster DNS resolution.
-15. **Pending:** Test NetworkPolicy enforcement and record packet paths.
-16. **Pending:** Test Cilium agent, control-plane and load-balancer failure and recovery scenarios.
-17. **Pending:** Validate Hubble flow visibility for representative pod traffic.
+14. **Partial:** Validate cluster DNS resolution. A pod resolves `vault.kif.io` ([Vault smoke test](../security/evidence/2026-11-27-vault-tokenreview-credential.md)); cross-namespace lookups not yet tested.
+15. **Complete 2026-11-29:** Test NetworkPolicy enforcement and record packet paths ([ADR-008](ADR-008-network-policy.md): 7 of 7 paths contained, a Hubble drop for each).
+16. **Partial:** Control-plane and load-balancer failure and recovery tested in the [2026-11-21 game day](../gameday/2026-11-21-api-availability.md); a Cilium agent failure not yet.
+17. **Complete 2026-11-29:** Validate Hubble flow visibility for representative pod traffic (the default-deny evidence above).
 
 ## Limitations
 

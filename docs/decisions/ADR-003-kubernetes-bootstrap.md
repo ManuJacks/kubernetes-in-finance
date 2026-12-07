@@ -1,6 +1,6 @@
 # ADR-003: Use kubeadm for Kubernetes Bootstrap
 
-- **Status:** Proposed
+- **Status:** In use since 2026-11-02: kubeadm bootstrapped the cluster, and rebuilt it in the 2026-11-29 DR. Never formally marked Accepted; status corrected in the 2026-12-07 document review
 - **Date:** 2026-11-02
 
 ## Context

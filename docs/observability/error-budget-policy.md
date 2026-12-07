@@ -211,3 +211,25 @@ Decisions:
    215 per 30 days against the 280 the thresholds assume, which is inside
    the 25% band ([alert review 2026-12-05](../monitoring/alert-reviews/2026-12-05.md),
    Finding 5).
+
+### 2026-12-07: still frozen; two changes under exception 3
+
+| | |
+|---|---|
+| State | **Exhausted**: **−96.5 minutes** remaining (Prometheus at 02:25Z), recovering slowly as clean hours accrue |
+| Projected end of freeze | Unchanged: not before 2026-12-29 |
+
+Decisions:
+
+1. **Automatic Vault backups**
+   ([CHG-2026-12-06](../changes/CHG-2026-12-06-vault-automatic-backups.md)):
+   allowed, exception 3. Vault runs on the host, off the API path, and the
+   timer is disabled in one step.
+2. **Dead man's switch on healthchecks.io**
+   ([CHG-2026-12-07](../changes/CHG-2026-12-07-dead-mans-switch-healthchecks.md)):
+   allowed, exception 3. Host monitoring only; pausing the check undoes it.
+3. No owner override since 2026-12-05. The host memory budget was decided
+   on 2026-12-05 ([capacity model](../architecture/capacity-model.md)), so
+   the reference workload now waits only on the budget being at least Low,
+   its storage ([ADR-013](../decisions/ADR-013-tenant-persistent-storage.md))
+   and a signed release.
