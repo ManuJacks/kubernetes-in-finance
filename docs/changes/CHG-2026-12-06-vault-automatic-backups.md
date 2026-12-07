@@ -13,7 +13,7 @@ Written with the production-debug Change template
 | Risk | **Low.** Nothing restarts Vault, so nothing can seal it. A new credential exists on the host, and it can only take a snapshot, which opens only with 3 of 5 unseal shares (never on the host). Load: one snapshot of about 40 KB every 6 hours |
 | Error budget at approval | **Exhausted**, −99.3 min (2026-12-06 17:04Z). Allowed under freeze exception 3: off the API path (Vault runs on the host, outside the Kubernetes API's path), and undone in one step (disable the timer) |
 | Requested by | Platform owner, 2026-12-06 ("Can we not backup vault regularly ... so we mitigate this risk?", then "make the backup pr"); prepared by Claude |
-| Status | **Built and tested in CI. Not applied.** Owner steps below |
+| Status | **Implemented 2026-12-07** by the owner (steps 1 to 5). V1 (except the revoke line, fixed after), V2, V3, V6 pass; **open: V4 (restore drill, by 2026-12-19), V5 (a run after a suspend)**. See Implementation record |
 
 ## Justification
 
@@ -118,6 +118,24 @@ private key in KeePassXC still opens them.
 | Date | Step | What happened | Fix |
 |---|---|---|---|
 | 2026-12-06 | 3 (`--check`) | Gathering Facts failed with `sudo: a password is required`. The inventory sets `ansible_become: true` for all hosts, which outranks the play keyword `become: false`, so the play still tried sudo. Nothing was changed. | Playbook 19 sets the play variable `ansible_become: false`, as playbook 13 does. A test now fails if any `become: false` play lacks it. Rerun step 3. |
+
+| 2026-12-07 | 4 (V1) | The script revoked the token but hid the result, so the journal could not show what V1 asks for, and a failed revoke would have gone unseen. Exposure was small: the token expires within 5 minutes. | The journal now says `token revoked` or `token revoke failed; it expires within 5 minutes`. A failed revoke does not fail the backup. Tested both ways. |
+
+## Implementation record
+
+Steps 1 to 5 done by the owner by 2026-12-07 01:48Z. Checks by Claude
+(read-only, on the host) unless marked as the owner's.
+
+| Test | UTC | Result |
+|---|---|---|
+| V1 | 12-07 01:48 | **Pass, except the revoke line** (defect above). `kif-vault-auto-20261207T014846Z.snap.gpg`, 48,418 bytes, with `.sha256`, in the spool and on the USB disk. The USB copy passes `sha256sum -c` and is byte-identical to the spool copy. Metrics: `last_run_success 1`, `spool_files 1`, USB timestamp equal to the backup's. The journal shows login, snapshot, encryption, write and USB copy, but not the revoke. The next run after this fix is deployed closes it |
+| V2 | 12-07 ~02:00 | **Pass.** `gpg --homedir ~/.config/kif-vault-backup/gnupg --decrypt` fails with `No secret key`. The packet is public-key encrypted (cv25519 subkey of the backup key), and the host's gpg home holds no private keys |
+| V3 | 12-07, owner | **Pass.** Logged in as the AppRole (`token lookup`: `approle`, policies `default`, `vault-backup`). `vault read secret/data/production-debug/application/smoke-test`: 403 permission denied, exit 2. `token capabilities`: `deny` on that secret, `read` on `sys/storage/raft/snapshot`. Token revoked afterwards |
+| V4 | | **Open**, due by 2026-12-19. The 12-05 manual backup stays on the USB disk until it passes |
+| V5 | | **Half.** `list-timers` shows the next run at 05:02Z (00:02 EST). The run after a suspend is still to be seen |
+| V6 | 12-07 ~02:00 | **Pass.** `VaultBackupStale`, `VaultBackupUnknown`, `VaultBackupNotOnUsb` loaded, health `ok`, inactive; `vault_backup:last_success_age_seconds` about 580 s |
+
+The change stays open until V4 and V5 pass.
 
 ## Not covered
 

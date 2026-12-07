@@ -116,7 +116,16 @@ success=0
 plain=""
 cleanup() {
   [[ -n "$plain" && -e "$plain" ]] && shred -u -- "$plain"
-  if [[ -n "${VAULT_TOKEN:-}" ]]; then vault token revoke -self >/dev/null 2>&1 || true; fi
+  # Logged either way, so the journal shows the token was revoked (CHG test
+  # V1). A failed revoke does not fail the backup: the token expires within
+  # 5 minutes (token_max_ttl) regardless.
+  if [[ -n "${VAULT_TOKEN:-}" ]]; then
+    if vault token revoke -self >/dev/null 2>&1; then
+      log "token revoked"
+    else
+      log "token revoke failed; it expires within 5 minutes"
+    fi
+  fi
   write_metrics "$success"
 }
 trap cleanup EXIT
