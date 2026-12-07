@@ -14,6 +14,11 @@ procedures that do not depend on Kubernetes availability.
 The initial snapshot resides on the same host as Vault. An independent,
 encrypted backup is kept on removable media and was restored successfully in
 the 2026-11-27 drill ([results](../runbooks/vault-restore-drill.md#results)).
+Since 2026-12-07, backups are also taken automatically every 6 hours,
+encrypted to a backup public key whose private key is only in KeePassXC, and
+copied to the same USB disk
+([runbook](../runbooks/vault-automatic-backups.md),
+[CHG-2026-12-06](../changes/CHG-2026-12-06-vault-automatic-backups.md)).
 
 ## Rotation principles
 
@@ -21,7 +26,9 @@ the 2026-11-27 drill ([results](../runbooks/vault-restore-drill.md#results)).
 - Rotate workload credentials by changing the source secret and allowing
   workloads to obtain a new short-lived Vault token.
 - Rotate AppRole SecretIDs only for external automation that actually uses
-  AppRole.
+  AppRole. Today that is the automatic backup (`vault-backup`, snapshot read
+  only); its SecretID does not expire and is rotated if it may have leaked
+  ([CHG-2026-12-06](../changes/CHG-2026-12-06-vault-automatic-backups.md), step 2).
 - Never place recovery shares, root tokens, SecretIDs, or secret values in Git,
   Kubernetes manifests, chat, or incident bundles.
 - Preserve audit evidence for administrative rotations.
@@ -33,6 +40,10 @@ isolated Vault instance, unseal with production shares and post-restore
 verification are scripted and timed in the
 [Vault backup and restore drill](../runbooks/vault-restore-drill.md).
 
-Still deferred: rebuilding the Vault host itself (configuration, TLS
-material, systemd unit), and post-restore verification of audit-log
-contents.
+The Vault host itself is rebuildable: role `vault-server`
+(`16-vault-server.yml`) installs the pinned package, configuration and
+directories, and the TLS material is restored from the encrypted USB
+archive. Both were used in the
+[2026-11-29 DR](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29), where
+Vault was back in 60 minutes. Still deferred: post-restore verification of
+audit-log contents.

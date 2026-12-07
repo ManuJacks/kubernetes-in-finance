@@ -391,8 +391,8 @@ captured.
 | VXLAN source-IP preservation | Pass | 2026-11-05 |
 | Cross-node pod HTTP | Pass, both directions | 2026-11-05 |
 | Kubernetes Service routing | Pending | — |
-| Cluster DNS | Pending | — |
-| NetworkPolicy enforcement | Pending | — |
+| Cluster DNS | Partial: a pod resolves `vault.kif.io`; cross-namespace lookups not tested | 2026-11-27 |
+| NetworkPolicy enforcement | Pass: 7 of 7 paths contained, a Hubble drop for each ([evidence](../security/evidence/2026-11-29-network-default-deny.md)) | 2026-11-29 |
 | Ansible-managed NAT reconciliation | Pass | 2026-11-05 |
 | NAT exemption persistence after reboot | Pass | 2026-11-05 |
 

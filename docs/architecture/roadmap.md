@@ -21,7 +21,7 @@ regulatory compliance or a production banking platform.
 
 Ticked items have evidence linked from the
 [platform assurance](../assurance/PLATFORM_ASSURANCE.md) table, which is the
-authoritative status (last reviewed 2026-11-30).
+authoritative status (last reviewed 2026-12-07).
 
 ### 1. Infrastructure foundation
 
@@ -100,9 +100,9 @@ the existing deployment first.
 
 ### 7. Resilience and disaster recovery
 
-- [ ] Define workload recovery objectives (RTO and RPO).
+- [x] Define workload recovery objectives (RTO and RPO) (workload recovery ≤ 6 min, [KPI 5](../monitoring/README.md#recovery-kpis); its first drill has not run yet).
 - [x] Back up etcd and document backup protection.
-- [ ] Back up required application and platform state.
+- [ ] Back up required application and platform state (etcd hourly; Vault every 6 hours since 2026-12-07; no tenant data yet, as no tenant has storage).
 - [x] Demonstrate restoration from backup.
 - [ ] Test node, control-plane and networking failures.
 - [x] Record recovery times, data integrity and remaining limitations.
@@ -135,9 +135,9 @@ The ticks below are CI evidence, not cluster evidence.
 
 ### 10. CI/CD and platform lifecycle automation
 
-**Status: Planned — implement after the initial HA Kubernetes platform is operational.**
+**Status: Partly done.** CI validation runs on GitHub Actions with protected branches and 7 required checks; Flux pulls Kubernetes objects from `main` ([ADR-011](../decisions/ADR-011-gitops-flux.md)). Deployment from CI stays deferred ([ADR-005](../decisions/ADR-005-github-actions-orchestration.md)): the repository is public, so no self-hosted runner.
 
-- [ ] Introduce GitHub Actions as the controlled workflow orchestration layer.
+- [x] Introduce GitHub Actions as the controlled workflow orchestration layer (validation only; [ADR-005](../decisions/ADR-005-github-actions-orchestration.md)).
 - [ ] Implement Terraform plan and approval-gated apply workflows.
 - [ ] Implement Ansible host configuration and platform deployment workflows.
 - [ ] Automate Helm-based Cilium installation and configuration.

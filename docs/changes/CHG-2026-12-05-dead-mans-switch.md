@@ -16,7 +16,7 @@ allows, and **changes its design**. The design change is explained below.
 | Risk | Low. One always-firing alert is added, routed only to a new topic. Alertmanager and Prometheus restart once (about 10 s). The sleep announcer delays suspend by at most 5 s. The new risk is outside the host: the alert topic URL is now also stored in GitHub (see Security) |
 | Error budget at approval | **Exhausted**, −97.2 min, 107.3 counted hours (2026-12-05 10:20Z). Allowed under freeze exception 3: host monitoring and a GitHub workflow, off the API path; backout is one step (disable the workflow) |
 | Requested by | Platform owner, 2026-12-05 ("do all 4": priority 3, the external dead man's switch); prepared by Claude |
-| Status | **Implemented 2026-12-05 20:07–20:59 UTC** by the platform owner (play, secrets, T5). The page and resolve paths work. **Open:** GitHub had not run the workflow on its schedule an hour after it was registered, so until it does, the switch runs only when dispatched (see Implementation record). T6 (a real suspend) is pending |
+| Status | **Implemented 2026-12-05 20:07–20:59 UTC** by the platform owner (play, secrets, T5). The page and resolve paths work. Scheduled runs started 2026-12-06 02:50Z, but only every 6 to 8.5 hours (see the outcome at the end), so healthchecks.io becomes the primary checker in [CHG-2026-12-07](CHG-2026-12-07-dead-mans-switch-healthchecks.md) and this workflow the backstop. T6 (a real suspend) is pending |
 
 ## Justification
 
