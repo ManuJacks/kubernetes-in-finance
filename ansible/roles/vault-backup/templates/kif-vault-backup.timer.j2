@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Automatic Vault backup every 6 hours
+
+[Timer]
+OnCalendar={{ vault_backup_schedule }}
+Persistent=true
+RandomizedDelaySec={{ vault_backup_randomized_delay }}
+
+[Install]
+WantedBy=timers.target

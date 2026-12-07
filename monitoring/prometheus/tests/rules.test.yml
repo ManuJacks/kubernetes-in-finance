@@ -7,6 +7,7 @@ rule_files:
   - ../rules/alerting-pipeline.yml
   - ../rules/kubernetes-workloads.yml
   - ../rules/vault.yml
+  - ../rules/vault-backup.yml
 
 evaluation_interval: 30s
 
@@ -1015,3 +1016,89 @@ tests:
             exp_annotations:
               summary: "Tenant app-team-c is using 93.75% of its limits.memory quota."
               runbook: docs/runbooks/tenant-namespaces.md
+
+  # Automatic Vault backups (CHG-2026-12-06-vault-automatic-backups).
+  # Runs every 6 hours until the 12-hour mark, then fail (Vault sealed): the
+  # last success stays at 12 h while the job keeps reporting. Stale fires only
+  # once the last success is over 13 h old, plus 30 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'vault_backup_last_success_timestamp_seconds'
+        values: '0x359 21600x359 43200x900'
+      - series: 'vault_backup_last_run_timestamp_seconds'
+        values: '0x359 21600x359 43200x359 64800x359 86400x180'
+      - series: 'vault_backup_usb_newest_timestamp_seconds'
+        values: '43200x1620'
+    alert_rule_test:
+      - eval_time: 24h
+        alertname: VaultBackupStale
+        exp_alerts: []
+      - eval_time: 26h
+        alertname: VaultBackupStale
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+            exp_annotations:
+              summary: No automatic Vault backup has succeeded for 13 hours (Vault sealed, the AppRole credential, or the gpg key).
+              runbook: docs/runbooks/vault-automatic-backups.md
+      - eval_time: 26h
+        alertname: VaultBackupUnknown
+        exp_alerts: []
+      - eval_time: 24h
+        alertname: VaultBackupNotOnUsb
+        exp_alerts: []
+
+  # The job stops reporting (timer disabled): both timestamps freeze. That is
+  # "unknown", never "stale": the measurement stopped, not necessarily the
+  # backups (the INC-2026-11-25 lesson).
+  - interval: 1m
+    input_series:
+      - series: 'vault_backup_last_success_timestamp_seconds'
+        values: '0x900'
+      - series: 'vault_backup_last_run_timestamp_seconds'
+        values: '0x900'
+    alert_rule_test:
+      - eval_time: 14h
+        alertname: VaultBackupUnknown
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+            exp_annotations:
+              summary: The automatic Vault backup job has not reported for 13 hours; whether Vault is being backed up is unknown.
+              runbook: docs/runbooks/vault-automatic-backups.md
+      - eval_time: 14h
+        alertname: VaultBackupStale
+        exp_alerts: []
+
+  # No metrics at all (the job was never installed): unknown, after 30 minutes.
+  - interval: 5m
+    input_series:
+      - series: 'up{job="node"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: VaultBackupUnknown
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+            exp_annotations:
+              summary: The automatic Vault backup job has not reported for 13 hours; whether Vault is being backed up is unknown.
+              runbook: docs/runbooks/vault-automatic-backups.md
+
+  # The USB disk has been unplugged for over 7 days.
+  - interval: 1m
+    input_series:
+      - series: 'vault_backup_usb_newest_timestamp_seconds'
+        values: '0x10260'
+    alert_rule_test:
+      - eval_time: 170h
+        alertname: VaultBackupNotOnUsb
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+            exp_annotations:
+              summary: The newest Vault backup on the USB disk is more than 7 days old; the backups are only on the host's own disk.
+              runbook: docs/runbooks/vault-automatic-backups.md
+      - eval_time: 167h
+        alertname: VaultBackupNotOnUsb
+        exp_alerts: []

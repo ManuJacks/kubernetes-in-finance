@@ -1,0 +1,20 @@
+---
+# Automatic Vault backups every 6 hours (ADR-009,
+# CHG-2026-12-06-vault-automatic-backups). Runs as the operator's own user,
+# no sudo. Needs the operator's steps 1 and 2 of the change record first
+# (backup key pair, AppRole credential files):
+#
+#   ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook \
+#     ansible/playbooks/19-vault-backup.yml --check --diff \
+#     -e vault_backup_gpg_public_key=/path/to/kif-vault-backup.pub.asc \
+#     -e vault_backup_gpg_recipient=<40-hex fingerprint> \
+#     -e vault_backup_usb_dir=<USB mount>/kif-vault/auto
+#
+# Never touches Vault itself, so it cannot seal it.
+- name: Automatic Vault backups
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: true
+  roles:
+    - vault-backup
