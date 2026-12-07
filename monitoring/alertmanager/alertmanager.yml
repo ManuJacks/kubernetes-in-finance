@@ -10,10 +10,11 @@ route:
   group_interval: 5m
   repeat_interval: 24h
   routes:
-    # Dead man's switch (CHG-2026-12-05-dead-mans-switch): the always-firing
-    # Watchdog goes to a heartbeat topic that a checker outside the host
-    # watches; it never reaches a person. Every 15 minutes keeps the
-    # heartbeat inside ntfy.sh's anonymous daily message limit.
+    # Dead man's switch: the always-firing Watchdog pings healthchecks.io
+    # (primary, CHG-2026-12-07-dead-mans-switch-healthchecks) and the ntfy
+    # heartbeat topic the GitHub Actions checker reads (backstop,
+    # CHG-2026-12-05-dead-mans-switch). It never reaches a person. Every 15
+    # minutes keeps the ntfy heartbeat inside ntfy.sh's anonymous daily limit.
     - matchers: ['alertname="Watchdog"']
       receiver: heartbeat
       group_wait: 0s
@@ -44,6 +45,8 @@ receivers:
   - name: heartbeat
     webhook_configs:
       - url_file: /etc/alertmanager/secrets/heartbeat-url
+        send_resolved: false
+      - url_file: /etc/alertmanager/secrets/healthchecks-ping-url
         send_resolved: false
   - name: ntfy-page
     webhook_configs:

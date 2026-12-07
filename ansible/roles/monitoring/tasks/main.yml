@@ -146,6 +146,47 @@
     path: "{{ monitoring_home }}/secrets/heartbeat-topic"
     mode: "0600"
 
+# healthchecks.io is the primary checker of the dead man's switch
+# (CHG-2026-12-07-dead-mans-switch-healthchecks). The owner creates the check
+# and writes both files; they are never in the repository. Without them
+# Alertmanager would mount a directory in place of the ping URL, so stop here.
+- name: Read the healthchecks.io ping URL
+  ansible.builtin.slurp:
+    src: "{{ monitoring_home }}/secrets/healthchecks-ping-url"
+  register: monitoring_hc_ping_url
+  failed_when: false
+  no_log: true
+
+- name: Check the healthchecks.io API key file
+  ansible.builtin.stat:
+    path: "{{ monitoring_home }}/secrets/healthchecks-api-key"
+  register: monitoring_hc_api_key
+
+- name: Require the healthchecks.io files
+  ansible.builtin.assert:
+    that:
+      - monitoring_hc_ping_url.content is defined
+      - (monitoring_hc_ping_url.content | b64decode | trim) is match('^https://hc-ping\.com/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+      - monitoring_hc_api_key.stat.exists
+      - monitoring_hc_api_key.stat.size > 0
+    fail_msg: >-
+      Write {{ monitoring_home }}/secrets/healthchecks-ping-url (https://hc-ping.com/<uuid>)
+      and healthchecks-api-key (read-write key of a project holding only this check) first:
+      docs/changes/CHG-2026-12-07-dead-mans-switch-healthchecks.md, step 2.
+    quiet: true
+
+- name: Set healthchecks.io file permissions
+  ansible.builtin.file:
+    path: "{{ monitoring_home }}/secrets/{{ item.name }}"
+    mode: "{{ item.mode }}"
+  loop:
+    # Read by the Alertmanager container (uid 65534); the directory stays 0700.
+    - {name: healthchecks-ping-url, mode: "0644"}
+    # Read only by the sleep announcer, as the operator.
+    - {name: healthchecks-api-key, mode: "0600"}
+  loop_control:
+    label: "{{ item.name }}"
+
 - name: Render Docker Compose project
   ansible.builtin.template:
     src: docker-compose.yml.j2

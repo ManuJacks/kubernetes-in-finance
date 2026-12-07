@@ -189,3 +189,10 @@ checker for this account. The switch then needs another checker (for
 example the original healthchecks.io design, CHG-2026-11-29), and the choice
 goes back to the platform owner. Until then the switch runs only when
 dispatched.
+
+Outcome, 2026-12-07 02:25 UTC: scheduled runs did start (first at
+12-06 02:50), but only every 6 to 8.5 hours (12-06 02:50, 11:20, 19:27;
+12-07 01:28), not every 10 minutes. A dead host could go about 9 hours
+unpaged. The owner chose healthchecks.io as the primary checker:
+[CHG-2026-12-07-dead-mans-switch-healthchecks](CHG-2026-12-07-dead-mans-switch-healthchecks.md).
+This workflow stays as a slow backstop until that change retires it.

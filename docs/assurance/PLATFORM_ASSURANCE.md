@@ -40,8 +40,8 @@ Rules:
 |---|---|
 | Proven | 22 |
 | Tested | 7 |
-| Implemented | 1 |
-| Designed | 2 |
+| Implemented | 2 |
+| Designed | 1 |
 | Not started | 2 |
 | Boundary | 2 |
 | **Total** | **36** |
@@ -91,7 +91,7 @@ Rules:
 | Workload health (kube-state-metrics) | **Proven** | [Alert review 2026-11-22](../monitoring/alert-reviews/2026-11-22.md): `KubeDeploymentReplicasUnavailable` fired on a real deployment | — |
 | Backup RPO and drill monitoring | **Tested** | `promtool` rule tests in CI; [monitoring KPIs](../monitoring/README.md) | The RPO alert fired for real from 2026-11-25 to 11-28, but on a frozen *measurement*: the collector had stopped, and the page claimed a breach it could not see. Nobody acted for 70 hours ([INC-2026-11-25](../incidents/INC-2026-11-25-etcd-backup-monitoring-blind.md)). It now pages "RPO unknown" instead ([CHG-2026-12-05-rpo-unknown](../changes/CHG-2026-12-05-rpo-unknown.md)) |
 | Alert delivery (Alertmanager to ntfy) | **Tested** | End-to-end injection test ([monitoring](../monitoring/README.md)) | ntfy is best-effort, with no escalation |
-| Detecting that monitoring itself has failed | **Designed** | [CHG-2026-12-05-dead-mans-switch](../changes/CHG-2026-12-05-dead-mans-switch.md): built and unit-tested; heartbeat, sleep announcer and checker verified on a throwaway topic. Becomes Implemented when applied from `main` | Until then, if Prometheus or the host is down, nothing reports it. Once live: 45–60 minute detection, and both external services are best-effort |
+| Detecting that monitoring itself has failed | **Implemented** | [CHG-2026-12-05-dead-mans-switch](../changes/CHG-2026-12-05-dead-mans-switch.md): live since 2026-12-05; a stopped Alertmanager paged the phone (T5). But GitHub runs its checker only every 6 to 8.5 hours, so detection can take about 9 hours. [CHG-2026-12-07](../changes/CHG-2026-12-07-dead-mans-switch-healthchecks.md) moves the check to healthchecks.io (35 minutes after the last heartbeat); built, not yet applied | Becomes Tested when H4 and H5 of CHG-2026-12-07 pass. Both external services are best-effort; about 1 night in 200 may bring a false page (a race at suspend) |
 | Central log collection | **Not started** | — | Memory headroom (about 2 GiB on the host) limits options |
 | Distributed tracing | **Not started** | — | No workload emits traces yet; no use case |
 
