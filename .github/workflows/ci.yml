@@ -124,7 +124,7 @@ jobs:
         run: >-
           docker run --rm -v "$PWD/monitoring/prometheus:/etc/prometheus:ro"
           --entrypoint promtool "$PROMETHEUS_IMAGE"
-          test rules /etc/prometheus/tests/rules.test.yml /etc/prometheus/tests/production-debug.test.yml /etc/prometheus/tests/ci.test.yml
+          test rules /etc/prometheus/tests/rules.test.yml /etc/prometheus/tests/production-debug.test.yml /etc/prometheus/tests/ci.test.yml /etc/prometheus/tests/detection-actions.test.yml
 
       - name: amtool check-config
         run: >-

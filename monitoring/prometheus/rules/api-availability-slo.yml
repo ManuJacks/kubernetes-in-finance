@@ -53,6 +53,12 @@ groups:
       # Counted (awake, outside grace and maintenance) hours in the window.
       - record: sli:api_availability:counted_hours_30d
         expr: count_over_time(sli:api_availability:good_ratio_30s[30d]) / 120
+      # Share of the 30 days that the SLI measured (PRB-2026-11-22-false-page
+      # action 5). The rest is sleep, Prometheus gaps, the 5-minute wake grace
+      # and declared maintenance: the availability figure says nothing about
+      # it. Shown next to the availability on the dashboard.
+      - record: sli:api_availability:coverage_30d
+        expr: sli:api_availability:counted_hours_30d / 720
       # Failed minutes of counted time in the last 24 hours (samples are 30 s).
       - record: sli:api_availability:failed_minutes:24h
         expr: |
