@@ -72,6 +72,7 @@ services:
       - {{ monitoring_home }}/secrets/ntfy-page-url:/etc/alertmanager/secrets/ntfy-page-url:ro
       - {{ monitoring_home }}/secrets/ntfy-ticket-url:/etc/alertmanager/secrets/ntfy-ticket-url:ro
       - {{ monitoring_home }}/secrets/heartbeat-url:/etc/alertmanager/secrets/heartbeat-url:ro
+      - {{ monitoring_home }}/secrets/healthchecks-ping-url:/etc/alertmanager/secrets/healthchecks-ping-url:ro
       - alertmanager-data:/alertmanager
     mem_limit: {{ monitoring_memory_limits.alertmanager }}
 

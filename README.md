@@ -214,10 +214,13 @@ regulatory compliance.
 - **Vault is single-node and needs a person to unseal it** after any restart.
   Auto-unseal is planned but deferred: it needs a cloud KMS account
   ([CHG-2026-11-29](docs/changes/CHG-2026-11-29-vault-auto-unseal.md)).
-- **Monitoring runs on the same host**, and nothing outside it detects that
-  Prometheus or the host is down. An external dead man's switch is planned
-  in the same change, also deferred. Alerts go to ntfy, a best-effort push service, not a
-  paging system with escalation.
+- **Monitoring runs on the same host.** An external dead man's switch pages
+  if the host's heartbeat stops
+  ([CHG-2026-12-05](docs/changes/CHG-2026-12-05-dead-mans-switch.md)), but
+  its GitHub checker runs only every few hours; healthchecks.io takes over
+  ([CHG-2026-12-07](docs/changes/CHG-2026-12-07-dead-mans-switch-healthchecks.md)).
+  Alerts go to ntfy, a best-effort push service, not a paging system with
+  escalation.
 - **Image verification covers tenant namespaces only.** Platform
   namespaces (kube-system, flux-system, cosign-system, debug-system) are not
   verified at admission ([ADR-012](docs/decisions/ADR-012-image-verification.md)).

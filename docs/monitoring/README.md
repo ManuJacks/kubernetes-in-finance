@@ -101,9 +101,13 @@ been timed; an objective without evidence would be a guess.
 - **ntfy is not a paging system.** It has no escalation, acknowledgement or
   on-call rotation, and the public ntfy.sh service is best-effort. Anyone who
   learns the topic name can read the alerts and post fake ones.
-- **Prometheus failing is not detected.** Nothing outside the host notices if
-  Prometheus or the whole host stops. That needs an external dead man's
-  switch (for example healthchecks.io), not yet configured.
+- **Prometheus failing is detected from outside, slowly for now.** An
+  external dead man's switch pages if the host's heartbeat stops without a
+  clean suspend ([CHG-2026-12-05](../changes/CHG-2026-12-05-dead-mans-switch.md)).
+  Its GitHub Actions checker runs only every 6 to 8.5 hours in practice;
+  [CHG-2026-12-07](../changes/CHG-2026-12-07-dead-mans-switch-healthchecks.md)
+  moves the check to healthchecks.io, which pages 35 minutes after the last
+  heartbeat.
 - **The 30-day SLO window began when monitoring was deployed** (2026-11-21).
   Until 30 days of data exist, the "30 d" figures cover a shorter period.
   The awake-time SLI was backfilled from then to 2026-11-30 04:37Z with the

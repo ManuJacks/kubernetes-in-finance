@@ -9,7 +9,10 @@
 # KIF_PAGE_URL (https://ntfy.sh/<alert topic>).
 #
 # Limits: GitHub may delay or skip scheduled runs under load, and disables
-# schedules in a public repository after 60 days without activity.
+# schedules in a public repository after 60 days without activity. In
+# practice it ran every 6 to 8.5 hours, so this is now the slow backstop;
+# healthchecks.io is the primary checker
+# (CHG-2026-12-07-dead-mans-switch-healthchecks).
 name: Dead man's switch
 
 "on":
