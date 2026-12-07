@@ -33,6 +33,25 @@ Evaluate:
 - Implementation complexity.
 - Backout and recovery feasibility.
 
+**Platform-wide risk: the hypervisor and host networking.** Every VM, both
+load balancers and the whole cluster run under one multipassd on one host.
+A change to it is rated **High, platform-wide**, whatever its size: on
+2026-11-22 a memory resize crashed multipassd and took the API down
+([PRB-2026-11-22-hypervisor-single-point-of-failure](docs/problems/PRB-2026-11-22-hypervisor-single-point-of-failure.md),
+action 6). Such a change record states:
+
+- Risk **High**, platform-wide.
+- A fresh etcd snapshot taken immediately before, and where it is.
+- The platform owner watching while it runs.
+
+The paths it covers: `terraform/` (the VMs), the multipass and host
+network scripts (`scripts/multipass-node.sh`,
+`scripts/multipass-load-balancer.sh`, `scripts/recover-multipassd.sh`,
+`scripts/host-frontend-bridge.sh`, `scripts/readdress.py`),
+`ansible/roles/host-networking/` and `ansible/playbooks/09-host-networking.yml`. The `change-record` CI check
+fails a pull request that touches them unless its change record says
+`| Risk | **High` and names the etcd snapshot.
+
 ### 3.3 Authorize
 Obtain the approvals appropriate to the change classification and risk.
 

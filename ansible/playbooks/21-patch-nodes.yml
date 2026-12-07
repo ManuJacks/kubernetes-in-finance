@@ -1,0 +1,149 @@
+---
+# Monthly patch run: one VM at a time (docs/runbooks/node-patching.md,
+# PRB-2026-11-22-node-memory-exhaustion action 4). The VMs do not update
+# themselves (roles/node-hygiene), so this is the only way security updates
+# arrive.
+#
+#   ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook ansible/playbooks/21-patch-nodes.yml \
+#     -e patch_group=workers            # then control_plane, then load_balancers
+#
+# patch_group has no default on purpose: the runbook decides the order and
+# whether the error budget allows the API path (control planes, load
+# balancers) this month.
+#
+# Kubernetes packages are held at their pinned version (roles/kubernetes)
+# and are not upgraded here; containerd, runc and the CNI plugins are
+# release binaries, not packages. Kubernetes upgrades are their own change.
+
+- name: Preflight
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_become: false
+  tasks:
+    - name: Require a patch group
+      ansible.builtin.assert:
+        that:
+          - patch_group is defined
+          - patch_group in ['workers', 'control_plane', 'load_balancers']
+        fail_msg: Set -e patch_group=workers, control_plane or load_balancers (docs/runbooks/node-patching.md).
+
+- name: Cluster health before patching
+  hosts: control_plane[0]
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Read node state (name, Ready, unschedulable)
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig=/etc/kubernetes/admin.conf
+          - get
+          - nodes
+          - -o
+          - 'jsonpath={range .items[*]}{.metadata.name} {.status.conditions[?(@.type=="Ready")].status} {.spec.unschedulable}{"\n"}{end}'
+      register: patch_nodes
+      changed_when: false
+      check_mode: false
+
+    - name: Refuse unless every node is Ready and none is cordoned
+      vars:
+        rows: "{{ patch_nodes.stdout_lines | map('split') | list }}"
+        not_ready: "{{ rows | rejectattr(1, 'equalto', 'True') | map(attribute=0) | list }}"
+        cordoned: "{{ rows | selectattr('2', 'defined') | selectattr(2, 'equalto', 'true') | map(attribute=0) | list }}"
+      ansible.builtin.assert:
+        that:
+          - rows | length > 0
+          - not_ready | length == 0
+          - cordoned | length == 0
+        fail_msg: "Not Ready: {{ not_ready }}; cordoned: {{ cordoned }}. Patch only a healthy cluster."
+
+- name: Patch Kubernetes nodes
+  hosts: "{{ patch_group | default('none') if patch_group | default('none') in ['workers', 'control_plane'] else 'none' }}"
+  become: true
+  gather_facts: false
+  serial: 1
+  max_fail_percentage: 0
+  tasks:
+    - name: Take a fresh etcd snapshot before touching a control plane
+      ansible.builtin.systemd_service:
+        name: etcd-backup.service
+        state: started
+      when: inventory_hostname in groups['control_plane']
+
+    # Drain first: on 1.5 GiB workers, apt itself was the memory spike of
+    # INC-2026-11-22; with the pods gone there is room for it.
+    - name: Drain the node
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, drain, "{{ inventory_hostname }}",
+               --ignore-daemonsets, --delete-emptydir-data, --timeout=300s]
+      delegate_to: "{{ groups['control_plane'] | difference([inventory_hostname]) | first }}"
+      changed_when: true
+
+    - name: Apply package updates (held packages stay)
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: safe
+      register: patch_apt
+
+    - name: Check whether a reboot is required
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: patch_reboot_required
+
+    - name: Reboot
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+      when: patch_reboot_required.stat.exists
+
+    - name: Wait for the node to be Ready
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, wait, --for=condition=Ready,
+               "node/{{ inventory_hostname }}", --timeout=300s]
+      delegate_to: "{{ groups['control_plane'] | difference([inventory_hostname]) | first }}"
+      changed_when: false
+
+    - name: Uncordon the node
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, uncordon, "{{ inventory_hostname }}"]
+      delegate_to: "{{ groups['control_plane'] | difference([inventory_hostname]) | first }}"
+      changed_when: true
+
+    - name: Record what changed (for the patch log)
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: packages {{ 'updated' if patch_apt is changed else 'unchanged' }}; rebooted: {{ patch_reboot_required.stat.exists }}"
+
+# keepalived moves the VIP to the other balancer while one reboots: a
+# failover of about 4 seconds (measured 2026-11-21).
+- name: Patch load balancers
+  hosts: "{{ 'load_balancers' if patch_group | default('none') == 'load_balancers' else 'none' }}"
+  become: true
+  gather_facts: false
+  serial: 1
+  max_fail_percentage: 0
+  tasks:
+    - name: Apply package updates
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: safe
+      register: patch_apt
+
+    - name: Check whether a reboot is required
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: patch_reboot_required
+
+    - name: Reboot
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+      when: patch_reboot_required.stat.exists
+
+    - name: HAProxy and keepalived are active again
+      ansible.builtin.command:
+        argv: [systemctl, is-active, haproxy, keepalived]
+      changed_when: false
+
+    - name: Record what changed (for the patch log)
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: packages {{ 'updated' if patch_apt is changed else 'unchanged' }}; rebooted: {{ patch_reboot_required.stat.exists }}"

@@ -1,0 +1,53 @@
+---
+# Node hygiene (INC-2026-11-22-worker2-memory): on 950 MiB nodes a background
+# apt run (apt-check, ~100 MiB) starved the kubelet and took a worker
+# NotReady. Package updates on every platform VM, cluster nodes and load
+# balancers, are applied deliberately by playbook 21 (one VM at a time,
+# docs/runbooks/node-patching.md), never by timers or on SSH login.
+# Was part of roles/common, which the load balancers do not run
+# (PRB-2026-11-22-node-memory-exhaustion action 8).
+- name: Disable periodic APT updates and unattended upgrades
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      // Managed by Ansible (roles/common). Updates are applied deliberately.
+      APT::Periodic::Update-Package-Lists "0";
+      APT::Periodic::Unattended-Upgrade "0";
+  tags: [node-hygiene]
+
+- name: Stop and disable APT timers and the unattended-upgrades service
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+    - unattended-upgrades.service
+  failed_when: false
+  tags: [node-hygiene]
+
+- name: Find login MOTD scripts that run apt or network checks
+  ansible.builtin.find:
+    paths: /etc/update-motd.d
+    patterns:
+      - 50-landscape-sysinfo
+      - 50-motd-news
+      - 90-updates-available
+      - 91-contract-ua-esm-status
+      - 91-release-upgrade
+      - 92-unattended-upgrades
+  register: common_motd_scripts
+  tags: [node-hygiene]
+
+- name: Stop those MOTD scripts running on every SSH login (including Ansible's)
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    mode: "0644"
+  loop: "{{ common_motd_scripts.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  tags: [node-hygiene]
