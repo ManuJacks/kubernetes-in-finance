@@ -113,6 +113,12 @@ Then revert this change's pull request, so the alert rules go with the next
 `13-monitoring.yml`. The backups already taken stay where they are, and the
 private key in KeePassXC still opens them.
 
+## Defects found during implementation
+
+| Date | Step | What happened | Fix |
+|---|---|---|---|
+| 2026-12-06 | 3 (`--check`) | Gathering Facts failed with `sudo: a password is required`. The inventory sets `ansible_become: true` for all hosts, which outranks the play keyword `become: false`, so the play still tried sudo. Nothing was changed. | Playbook 19 sets the play variable `ansible_become: false`, as playbook 13 does. A test now fails if any `become: false` play lacks it. Rerun step 3. |
+
 ## Not covered
 
 - **An off-site copy** (DR gap T12). Fire or theft that takes the host and
