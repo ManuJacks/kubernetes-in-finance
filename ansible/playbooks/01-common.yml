@@ -4,9 +4,36 @@
   become: true
   gather_facts: true
   roles:
+    - node-hygiene
     - common
     - timesync
     - containerd
     - crictl
     - kubernetes
+
+# etcd runs only on the control planes; workers have no use for etcdctl,
+# and a tool on a worker is one more way to reach etcd from a node that
+# holds no etcd data (PRB-2026-11-22-node-memory-exhaustion action 7).
+- name: Install etcd tools on the control planes
+  hosts: control_plane
+  become: true
+  gather_facts: true
+  roles:
     - etcd-tools
+
+- name: No etcd tools on the workers
+  hosts: workers
+  become: true
+  gather_facts: false
+  tags: [etcd-tools]
+  tasks:
+    - name: Remove etcdctl and etcdutl left by earlier runs
+      ansible.builtin.file:
+        path: "/usr/local/bin/{{ item }}"
+        state: absent
+      loop: [etcdctl, etcdutl]
+
+    - name: Remove the etcd release download
+      ansible.builtin.file:
+        path: /var/cache/kubernetes-in-finance/etcd-tools
+        state: absent
