@@ -1,0 +1,9 @@
+# Managed by Ansible (roles/monitoring) — do not edit manually.
+[Unit]
+Description=Export host systemd unit state (multipassd) as textfile metrics
+
+[Service]
+Type=oneshot
+Environment=TEXTFILE_DIR={{ monitoring_home }}/textfile
+ExecStart={{ monitoring_home }}/config/collectors/host-units-metrics.sh
+TimeoutStartSec=20

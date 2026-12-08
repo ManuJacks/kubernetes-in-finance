@@ -1,0 +1,210 @@
+---
+# CHG-2026-12-07-overdue-detection-actions: the three overdue detection
+# actions of the 2026-11-22 problem records, and SLO coverage.
+rule_files:
+  - ../rules/hypervisor.yml
+  - ../rules/resource-limits.yml
+  - ../rules/kubernetes-workloads.yml
+  - ../rules/api-availability-slo.yml
+
+evaluation_interval: 30s
+
+tests:
+  # PRB hypervisor action 5: multipassd stops at 2m; the ticket is there
+  # within 2 minutes (30 s collector + for: 1m).
+  - interval: 30s
+    input_series:
+      - series: 'kif_host_unit_active{job="node", instance="127.0.0.1:9100", unit="snap.multipass.multipassd.service"}'
+        values: '1x4 0x10'
+      - series: 'kif_host_units_last_run_timestamp_seconds{job="node", instance="127.0.0.1:9100"}'
+        values: '0+30x14'
+    alert_rule_test:
+      - eval_time: 2m30s
+        alertname: MultipassdDown
+        exp_alerts: []
+      - eval_time: 3m30s
+        alertname: MultipassdDown
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: node
+              instance: 127.0.0.1:9100
+              unit: snap.multipass.multipassd.service
+            exp_annotations:
+              summary: multipassd is not active on the host; VMs cannot be managed, and may have stopped.
+              runbook: docs/runbooks/multipassd-crash.md
+      - eval_time: 6m
+        alertname: HostUnitStateUnknown
+        exp_alerts: []
+
+  # The collector stops reporting at 5m: ticket once it is 5 minutes stale
+  # for 5 minutes. A night's sleep does not trigger it: the timer runs
+  # within seconds of waking, long before "for" ends.
+  - interval: 30s
+    input_series:
+      - series: 'kif_host_units_last_run_timestamp_seconds{job="node", instance="127.0.0.1:9100"}'
+        values: '0+30x10 300x40'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: HostUnitStateUnknown
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: HostUnitStateUnknown
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: node
+              instance: 127.0.0.1:9100
+            exp_annotations:
+              summary: The host unit collector (kif-host-units.timer) has not reported for 5 minutes; MultipassdDown is blind.
+              runbook: docs/runbooks/multipassd-crash.md
+
+  # PRB node-memory action 5, replaying worker2 on 2026-11-22: 120 MiB
+  # available of 950 MiB (87% used) while cAdvisor's working set read 54%.
+  # The old cAdvisor-only view stayed silent; the node's own view tickets.
+  - interval: 30s
+    input_series:
+      - series: 'node_memory_MemTotal_bytes{job="cluster-nodes", instance="tf-ha-worker2", node="tf-ha-worker2"}'
+        values: '996147200x20'
+      - series: 'node_memory_MemAvailable_bytes{job="cluster-nodes", instance="tf-ha-worker2", node="tf-ha-worker2"}'
+        values: '125829120x20'
+      - series: 'container_memory_working_set_bytes{id="/", instance="tf-ha-worker2", node="tf-ha-worker2", endpoint="cadvisor"}'
+        values: '533725184x20'
+      - series: 'machine_memory_bytes{instance="tf-ha-worker2", node="tf-ha-worker2", endpoint="cadvisor"}'
+        values: '996147200x20'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: NodeMemoryPressureWarning
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: cluster-nodes
+              instance: tf-ha-worker2
+              node: tf-ha-worker2
+            exp_annotations:
+              summary: "Node tf-ha-worker2 memory usage is above 85%."
+              runbook: docs/monitoring/README.md
+
+  # Both views over 85%: one alert, from node-exporter. A node without
+  # node-exporter (a control plane during the freeze) still alerts from
+  # cAdvisor.
+  - interval: 30s
+    input_series:
+      - series: 'node_memory_MemTotal_bytes{job="cluster-nodes", instance="tf-ha-worker1", node="tf-ha-worker1"}'
+        values: '1000x20'
+      - series: 'node_memory_MemAvailable_bytes{job="cluster-nodes", instance="tf-ha-worker1", node="tf-ha-worker1"}'
+        values: '100x20'
+      - series: 'container_memory_working_set_bytes{id="/", instance="tf-ha-worker1"}'
+        values: '900x20'
+      - series: 'machine_memory_bytes{instance="tf-ha-worker1"}'
+        values: '1000x20'
+      - series: 'container_memory_working_set_bytes{id="/", instance="tf-ha-control1"}'
+        values: '900x20'
+      - series: 'machine_memory_bytes{instance="tf-ha-control1"}'
+        values: '1000x20'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: NodeMemoryPressureWarning
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: cluster-nodes
+              instance: tf-ha-worker1
+              node: tf-ha-worker1
+            exp_annotations:
+              summary: "Node tf-ha-worker1 memory usage is above 85%."
+              runbook: docs/monitoring/README.md
+          - exp_labels:
+              severity: ticket
+              instance: tf-ha-control1
+            exp_annotations:
+              summary: "Node tf-ha-control1 memory usage is above 85%."
+              runbook: docs/monitoring/README.md
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="cluster-nodes", instance="tf-ha-worker1", node="tf-ha-worker1"}'
+        values: '1x5 0x15'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: ClusterNodeExporterDown
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: ClusterNodeExporterDown
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: cluster-nodes
+              instance: tf-ha-worker1
+              node: tf-ha-worker1
+            exp_annotations:
+              summary: "node-exporter on tf-ha-worker1 is not being scraped; its memory alerts fall back to cAdvisor, which misses tmpfs."
+              runbook: docs/monitoring/README.md
+
+  # PRB node-memory action 6, replaying its timeline: worker2 NotReady from
+  # 5m to 25m; the Cilium DaemonSet stays one pod short until 60m (the pod
+  # restarting after recovery). Before: the ticket was pending through the
+  # outage (inhibited), and arrived the moment the node recovered (25m).
+  # Now: quiet until 15 minutes after recovery, then "for: 10m" from there.
+  - interval: 30s
+    input_series:
+      - series: 'kube_node_status_condition{condition="Ready", status="true", node="tf-ha-worker2"}'
+        values: '1x10 0x40 1x70'
+      - series: 'kube_daemonset_status_desired_number_scheduled{namespace="kube-system", daemonset="cilium"}'
+        values: '5x120'
+      - series: 'kube_daemonset_status_number_available{namespace="kube-system", daemonset="cilium"}'
+        values: '5x10 4x110'
+    alert_rule_test:
+      - eval_time: 26m
+        alertname: KubeDaemonSetPodsUnavailable
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: KubeDaemonSetPodsUnavailable
+        exp_alerts: []
+      - eval_time: 51m
+        alertname: KubeDaemonSetPodsUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              namespace: kube-system
+              daemonset: cilium
+            exp_annotations:
+              summary: "DaemonSet kube-system/cilium is not available on every node it should run on."
+              runbook: docs/runbooks/kubernetes-workloads.md
+
+  # Without a node outage, the settling period does not delay anything.
+  - interval: 30s
+    input_series:
+      - series: 'kube_node_status_condition{condition="Ready", status="true", node="tf-ha-worker2"}'
+        values: '1x40'
+      - series: 'kube_deployment_spec_replicas{namespace="app-team-a", deployment="web"}'
+        values: '2x40'
+      - series: 'kube_deployment_status_replicas_available{namespace="app-team-a", deployment="web"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: KubeDeploymentReplicasUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              namespace: app-team-a
+              deployment: web
+            exp_annotations:
+              summary: "Deployment app-team-a/web has fewer available replicas than desired for 10 minutes."
+              runbook: docs/runbooks/kubernetes-workloads.md
+
+  # PRB false-page action 5: coverage is the share of the 30 days the SLI
+  # measured. 1 h awake, 2 h asleep (no probes), 1 h awake: under 2 of the
+  # 720 hours are counted, and the sleep is not.
+  - interval: 10s
+    input_series:
+      - series: 'probe_success{job="api-vip", instance="vip"}'
+        values: '1x360 _x719 1x360'
+    promql_expr_test:
+      - expr: |
+          (sli:api_availability:coverage_30d > bool 1.6 / 720)
+          + (sli:api_availability:coverage_30d < bool 2 / 720)
+        eval_time: 4h
+        exp_samples:
+          - labels: '{job="api-vip", instance="vip"}'
+            value: 2

@@ -18,3 +18,8 @@
 # first commit only; generated at run time since the next commit. Never a
 # real credential.
 21b7ce042e9f7555b6ab61d85da315f503d79e6d:tests/test_vault_backup.py:generic-api-key:18
+
+# The SLO coverage recording rule (CHG-2026-12-07-overdue-detection-actions):
+# the same metric-name false positive as above, in the first commit only;
+# rewritten from the samples in the next commit. Not a credential.
+a605200a5003c1c044eb41eb031459942ca5dfd9:monitoring/prometheus/rules/api-availability-slo.yml:generic-api-key:61

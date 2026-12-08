@@ -31,6 +31,21 @@ scrape_configs:
     static_configs:
       - targets: ["127.0.0.1:9100"]
 
+  # node-exporter on the cluster nodes (playbook 20): memory, CPU and disk
+  # from each node's own view. cAdvisor's root-cgroup working set missed the
+  # tmpfs that took worker2 down (PRB-2026-11-22-node-memory action 5).
+  # Workers only while the error budget freeze lasts: the control-plane VMs
+  # are on the API path (CHG-2026-12-07-overdue-detection-actions).
+  - job_name: cluster-nodes
+    static_configs:
+      - targets: ["10.97.0.82:9100"]
+        labels: {node: tf-ha-worker1}
+      - targets: ["10.97.1.4:9100"]
+        labels: {node: tf-ha-worker2}
+    relabel_configs:
+      - source_labels: [node]
+        target_label: instance
+
   # SLI: Kubernetes API readiness through the load-balanced VIP, as clients see it.
   - job_name: api-vip
     scrape_interval: 10s

@@ -41,7 +41,7 @@
       "gridPos": {
         "x": 0,
         "y": 1,
-        "w": 6,
+        "w": 5,
         "h": 5
       },
       "targets": [
@@ -102,9 +102,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 6,
+        "x": 5,
         "y": 1,
-        "w": 6,
+        "w": 5,
         "h": 5
       },
       "targets": [
@@ -165,9 +165,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 12,
+        "x": 10,
         "y": 1,
-        "w": 6,
+        "w": 5,
         "h": 5
       },
       "targets": [
@@ -228,9 +228,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 18,
+        "x": 15,
         "y": 1,
-        "w": 6,
+        "w": 5,
         "h": 5
       },
       "targets": [
@@ -262,6 +262,62 @@
               {
                 "color": "red",
                 "value": 2.33
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 48,
+      "type": "stat",
+      "title": "Measured (30 d)",
+      "description": "Share of the 30 days the availability figure is based on: counted hours / 720. Not counted: host asleep, Prometheus gaps, the 5-minute wake grace, declared maintenance. Availability says nothing about that time (PRB-2026-11-22-false-page-after-host-suspend, action 5).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(sli:api_availability:coverage_30d)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "legendFormat": "measured"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
               }
             ]
           }
@@ -793,7 +849,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "| # | KPI | Target | How it is measured | Status |\n|---|---|---|---|---|\n| 1 | etcd RPO | **≤ 1 h** | Age of newest snapshot, continuous | Live (pages at 90 min) |\n| 2 | Backup success | **100 %** of attempts | Per-node outcome of every hourly run | Live (ticket on any failure) |\n| 3 | Restore drill freshness | **≤ 7 d** since last success | Weekly isolated restore drill (timer) | Live (ticket at 8 d) |\n| 4 | Control-plane failover RTO | **LB 30 s, control-plane node 60 s** | Game-day drills | Demonstrated 2026-11-21: 3.6 s / 5.3 s / no full outage |\n| 5 | Workload recovery | **≤ 6 min** | Monthly node-loss drill (manual; see panels below) | Drill ready; first run pending |\n| 6 | Control-plane node replacement | ≤ 30 min | Not yet drilled | **Defined, unmeasured** |\n| 7 | Full cluster restore RTO | ≤ 2 h | Not yet drilled (isolated restore only) | **Defined, unmeasured** |\n| 8 | API availability SLO | **99.9 %** over 30 d | `/readyz` through the VIP every 10 s | Live (burn-rate pages) |\n| 9 | Mean time to detect | **≤ 5 min** for a full API outage | `promtool` rule test: fast burn fires by 5 min | Tested in CI; delivery verified to ntfy |\n\nLab objectives for this platform, not production commitments. Unmeasured KPIs are listed so they are not mistaken for achieved ones."
+        "content": "| # | KPI | Target | How it is measured | Status |\n|---|---|---|---|---|\n| 1 | etcd RPO | **\u2264 1 h** | Age of newest snapshot, continuous | Live (pages at 90 min) |\n| 2 | Backup success | **100 %** of attempts | Per-node outcome of every hourly run | Live (ticket on any failure) |\n| 3 | Restore drill freshness | **\u2264 7 d** since last success | Weekly isolated restore drill (timer) | Live (ticket at 8 d) |\n| 4 | Control-plane failover RTO | **LB 30 s, control-plane node 60 s** | Game-day drills | Demonstrated 2026-11-21: 3.6 s / 5.3 s / no full outage |\n| 5 | Workload recovery | **\u2264 6 min** | Monthly node-loss drill (manual; see panels below) | Drill ready; first run pending |\n| 6 | Control-plane node replacement | \u2264 30 min | Not yet drilled | **Defined, unmeasured** |\n| 7 | Full cluster restore RTO | \u2264 2 h | Not yet drilled (isolated restore only) | **Defined, unmeasured** |\n| 8 | API availability SLO | **99.9 %** over 30 d | `/readyz` through the VIP every 10 s | Live (burn-rate pages) |\n| 9 | Mean time to detect | **\u2264 5 min** for a full API outage | `promtool` rule test: fast burn fires by 5 min | Tested in CI; delivery verified to ntfy |\n\nLab objectives for this platform, not production commitments. Unmeasured KPIs are listed so they are not mistaken for achieved ones."
       }
     },
     {
@@ -2079,7 +2135,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Seconds from powering off a worker until the drill Deployment had full capacity again. KPI ≤ 360 s.",
+      "description": "Seconds from powering off a worker until the drill Deployment had full capacity again. KPI \u2264 360 s.",
       "id": 44,
       "type": "stat",
       "title": "Recovery time (last drill)",

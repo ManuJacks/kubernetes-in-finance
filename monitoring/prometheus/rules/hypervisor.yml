@@ -1,0 +1,33 @@
+---
+# The hypervisor: multipassd runs every VM on the single host
+# (PRB-2026-11-22-hypervisor-single-point-of-failure, action 5). State comes
+# from monitoring/collectors/host-units-metrics.sh, run every 30 s by the
+# kif-host-units user timer, through node-exporter's textfile collector.
+groups:
+  - name: hypervisor
+    rules:
+      # A ticket, not a page (ADR-006): if the VMs went down with the daemon,
+      # the API burn-rate and node pages already fire; if they kept running,
+      # nothing is affected yet, but nothing can be stopped, started or
+      # resized either. The ticket is there within 2 minutes so the cause is
+      # named next to the pages.
+      - alert: MultipassdDown
+        expr: kif_host_unit_active{unit="snap.multipass.multipassd.service"} == 0
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: multipassd is not active on the host; VMs cannot be managed, and may have stopped.
+          runbook: docs/runbooks/multipassd-crash.md
+
+      - alert: HostUnitStateUnknown
+        expr: |
+          time() - kif_host_units_last_run_timestamp_seconds > 300
+          or
+          absent(kif_host_units_last_run_timestamp_seconds)
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: The host unit collector (kif-host-units.timer) has not reported for 5 minutes; MultipassdDown is blind.
+          runbook: docs/runbooks/multipassd-crash.md

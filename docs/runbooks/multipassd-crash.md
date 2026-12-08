@@ -9,6 +9,10 @@ down. First seen in
 ## Recognise it
 
 - `ApiAvailabilityFastBurn` pages; `kubectl` returns `EOF`.
+- `MultipassdDown` (ticket) arrives within about 2 minutes of the daemon
+  stopping, naming the cause next to the pages. `HostUnitStateUnknown`
+  means the collector behind it (`kif-host-units.timer`, user unit) stopped:
+  `systemctl --user status kif-host-units.timer`.
 - `multipass list`: `cannot connect to the multipass socket`.
 - `systemctl status snap.multipass.multipassd`: `failed`, with one of
   - `dnsmasq died ... Ensure nothing is using port 53` (an orphaned dnsmasq
