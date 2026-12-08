@@ -4,16 +4,24 @@
 groups:
   - name: resource-limits
     rules:
-      # Memory alerts. Host: node-exporter MemAvailable. Cluster nodes: cAdvisor
-      # root-cgroup working set, aggregated by instance because the two
-      # series carry different labels (the unaggregated form matched nothing:
-      # PRB-2026-11-22-node-memory). Working set understates pressure from
-      # tmpfs and page cache; node-level MemAvailable is action 5 there.
+      # Memory, CPU and disk: node-exporter where it runs (the host, job
+      # "node"; cluster nodes, job "cluster-nodes"), else cAdvisor's root
+      # cgroup through the API server. The cAdvisor branch is dropped for a
+      # node that has node-exporter ("unless on (instance)"), so one problem
+      # raises one alert, from the better view.
+      # Memory: cAdvisor's working set understates pressure from tmpfs and
+      # page cache (worker2 read 54% while 120 MiB was available,
+      # PRB-2026-11-22-node-memory action 5); MemAvailable from the node
+      # itself does not. cAdvisor is aggregated by instance because its two
+      # series carry different labels (the unaggregated form matched nothing).
       - alert: NodeMemoryPressureWarning
         expr: |
           (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 0.85
           or
-          (sum by (instance) (container_memory_working_set_bytes{id="/"}) / sum by (instance) (machine_memory_bytes)) > 0.85
+          (
+            (sum by (instance) (container_memory_working_set_bytes{id="/"}) / sum by (instance) (machine_memory_bytes)) > 0.85
+            unless on (instance) node_memory_MemAvailable_bytes{job="cluster-nodes"}
+          )
         for: 5m
         labels:
           severity: ticket
@@ -25,7 +33,10 @@ groups:
         expr: |
           (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 0.95
           or
-          (sum by (instance) (container_memory_working_set_bytes{id="/"}) / sum by (instance) (machine_memory_bytes)) > 0.95
+          (
+            (sum by (instance) (container_memory_working_set_bytes{id="/"}) / sum by (instance) (machine_memory_bytes)) > 0.95
+            unless on (instance) node_memory_MemAvailable_bytes{job="cluster-nodes"}
+          )
         for: 2m
         labels:
           severity: page
@@ -38,7 +49,10 @@ groups:
         expr: |
           (100 - (avg by (node, instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)) > 85
           or
-          (sum by (instance) (rate(container_cpu_usage_seconds_total{id="/"}[5m])) / sum by (instance) (machine_cpu_cores) * 100) > 85
+          (
+            (sum by (instance) (rate(container_cpu_usage_seconds_total{id="/"}[5m])) / sum by (instance) (machine_cpu_cores) * 100) > 85
+            unless on (instance) node_cpu_seconds_total{job="cluster-nodes"}
+          )
         for: 10m
         labels:
           severity: ticket
@@ -50,7 +64,10 @@ groups:
         expr: |
           (100 - (avg by (node, instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)) > 95
           or
-          (sum by (instance) (rate(container_cpu_usage_seconds_total{id="/"}[5m])) / sum by (instance) (machine_cpu_cores) * 100) > 95
+          (
+            (sum by (instance) (rate(container_cpu_usage_seconds_total{id="/"}[5m])) / sum by (instance) (machine_cpu_cores) * 100) > 95
+            unless on (instance) node_cpu_seconds_total{job="cluster-nodes"}
+          )
         for: 5m
         labels:
           severity: page
@@ -63,7 +80,10 @@ groups:
         expr: |
           (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.20
           or
-          (container_fs_usage_bytes{device="/dev/sda1",id="/"} / container_fs_limit_bytes{device="/dev/sda1",id="/"}) > 0.80
+          (
+            (container_fs_usage_bytes{device="/dev/sda1",id="/"} / container_fs_limit_bytes{device="/dev/sda1",id="/"}) > 0.80
+            unless on (instance) node_filesystem_size_bytes{job="cluster-nodes"}
+          )
         for: 10m
         labels:
           severity: ticket
@@ -75,12 +95,26 @@ groups:
         expr: |
           (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.10
           or
-          (container_fs_usage_bytes{device="/dev/sda1",id="/"} / container_fs_limit_bytes{device="/dev/sda1",id="/"}) > 0.90
+          (
+            (container_fs_usage_bytes{device="/dev/sda1",id="/"} / container_fs_limit_bytes{device="/dev/sda1",id="/"}) > 0.90
+            unless on (instance) node_filesystem_size_bytes{job="cluster-nodes"}
+          )
         for: 3m
         labels:
           severity: page
         annotations:
           summary: "Root filesystem on {{ $labels.instance }} is above 90% full; immediate disk exhaustion risk."
+          runbook: docs/monitoring/README.md
+
+      # Without node-exporter on a node, its memory alerts fall back to
+      # cAdvisor, which missed the tmpfs exhaustion of 2026-11-22.
+      - alert: ClusterNodeExporterDown
+        expr: up{job="cluster-nodes"} == 0
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "node-exporter on {{ $labels.instance }} is not being scraped; its memory alerts fall back to cAdvisor, which misses tmpfs."
           runbook: docs/monitoring/README.md
 
   # Host memory capacity (docs/architecture/capacity-model.md). On a laptop-

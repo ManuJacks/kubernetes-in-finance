@@ -1,0 +1,18 @@
+---
+# node-exporter on the cluster nodes, scraped by the host's Prometheus
+# (job cluster-nodes): node memory from the node's own view
+# (PRB-2026-11-22-node-memory action 5, CHG-2026-12-07-overdue-detection-actions).
+#
+#   ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook ansible/playbooks/20-node-exporter.yml
+#
+# Workers only while the error budget freeze lasts: the control-plane VMs are
+# on the API path. When the budget is at least Low, a change adds
+# control_plane here and to the cluster-nodes scrape job together
+# (tests/test_detection_actions.py keeps the two in step).
+- name: Node-exporter on cluster nodes
+  hosts: workers
+  become: true
+  gather_facts: false
+  serial: 1
+  roles:
+    - node-exporter
