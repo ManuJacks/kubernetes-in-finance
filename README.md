@@ -134,8 +134,8 @@ See the [Platform Architecture Overview](docs/architecture/overview.md).
 
 | Decision | Document |
 |---|---|
-| Infrastructure environment | [ADR-001: Multipass](docs/decisions/ADR-001-multipass.md) |
-| Infrastructure automation | [ADR-002: Terraform and Ansible](docs/decisions/ADR-002-terraform-ansible.md) |
+| Infrastructure environment | [ADR-001: Multipass](docs/decisions/ADR-001-multipass.md) (accepted) |
+| Infrastructure automation | [ADR-002: Terraform and Ansible](docs/decisions/ADR-002-terraform-ansible.md) (accepted) |
 | Kubernetes bootstrap | [ADR-003: Kubernetes Bootstrap](docs/decisions/ADR-003-kubernetes-bootstrap.md) |
 | Networking | [ADR-004: Networking](docs/decisions/ADR-004-networking.md) |
 | CI orchestration | [ADR-005: GitHub Actions](docs/decisions/ADR-005-github-actions-orchestration.md) |
@@ -338,6 +338,56 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/hosts.y
 ```
 
 The playbook refuses to act unless that exact condition is present.
+
+## Cluster administrator identity
+
+Administrators authenticate as members of the group `kif:platform-admins`,
+which is bound to `cluster-admin`. kubeadm's default admin group,
+`kubeadm:cluster-admins`, is deliberately left **unbound**. Kubernetes cannot
+revoke a single client certificate, so the platform keeps admin rights on a
+group it controls; a certificate in kubeadm's default group carries no
+rights.
+
+kubeadm puts that default back, so check after each of these:
+
+| Operation | What kubeadm does |
+|---|---|
+| `kubeadm init` (playbook 03; playbook 17, control-plane restore) and `kubeadm upgrade` | Re-creates the `kubeadm:cluster-admins` binding |
+| Restoring an etcd snapshot taken before 2026-12-08 | Brings the binding back with the rest of the data |
+| `kubeadm join --control-plane` (playbook 07), or a restore | Writes that node's `/etc/kubernetes/admin.conf` in the default group |
+
+Remove the binding again:
+
+```bash
+kubectl get clusterrolebinding kubeadm:cluster-admins && kubectl delete clusterrolebinding kubeadm:cluster-admins
+kubectl auth can-i '*' '*' --as=kubernetes-admin --as-group=kubeadm:cluster-admins   # must be: no
+```
+
+After a join or a restore, also give that node an `admin.conf` in the
+platform group. Nothing secret is printed, and the old file stays in place
+unless the new one works:
+
+```bash
+ansible <node> -b -m shell -a '
+  set -e; umask 077
+  kubectl --kubeconfig /etc/kubernetes/admin.conf -n kube-system get cm kubeadm-config \
+    -o jsonpath="{.data.ClusterConfiguration}" > /root/cc.yaml
+  kubeadm kubeconfig user --config /root/cc.yaml \
+    --client-name "kif-admin-$(hostname)" --org kif:platform-admins --validity-period 8760h > /root/admin.conf.new
+  rm -f /root/cc.yaml
+  KUBECONFIG=/root/admin.conf.new kubectl auth can-i "*" "*"
+  install -m 600 /root/admin.conf.new /etc/kubernetes/admin.conf && rm -f /root/admin.conf.new'
+```
+
+Do this on `tf-ha-control1` before running playbook 05, which copies that
+node's `admin.conf` to the host as `~/.kube/kubernetes-in-finance.conf`.
+
+`kubeadm certs renew` keeps a certificate's subject, so renewed `admin.conf`
+files should stay in `kif:platform-admins`. Verify this the first time: run
+`sudo kubeadm certs check-expiration`, then
+`kubectl --kubeconfig /etc/kubernetes/admin.conf auth whoami` on that node.
+The current admin certificates expire on **2027-12-08**; renew them in
+November 2027.
 
 ## Disaster recovery
 

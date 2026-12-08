@@ -55,16 +55,25 @@ def test_role_never_handles_admin_client_credentials():
     assert "client-certificate-data" not in text
 
 
-def test_tasks_that_touch_secrets_set_no_log():
-    """Any task that reads the kubeconfig or the token must not print it.
-    The CA task is the one exception: it extracts only the public CA."""
+def test_no_credential_enters_an_ansible_variable():
+    """The kubeconfig is never read whole (only its public CA, selected by
+    kubectl), and kubectl writes the token straight to its file: no task
+    registers or sets a credential (ARCHITECTURE_PRINCIPLES.md, principle 2)."""
+    for task in tasks():
+        slurp = task.get("ansible.builtin.slurp")
+        assert not (slurp and "kubeconfig" in slurp["src"]), task["name"]
     for task in tasks():
         body = yaml.safe_dump(task)
-        if task["name"].startswith("Install the cluster CA"):
-            assert "client-" not in body
-            continue
-        if "monitoring_scrape_token" in body or "slurp" in body or "kubernetes-token" in body:
-            assert task.get("no_log") is True, task["name"]
+        if "kubeconfig" in body and "config" in body and "view" in body:
+            assert task["ansible.builtin.command"]["argv"][-1] == (
+                "jsonpath={.clusters[0].cluster.certificate-authority-data}"
+            )
+    [install] = [t for t in tasks() if t["name"].startswith("Install the Prometheus scrape token")]
+    script = install["ansible.builtin.shell"]
+    assert "| base64 -d > \"$tmp\"" in script and "umask 077" in script
+    assert 'echo unchanged; else mv "$tmp" "$dest"; echo changed' in script
+    assert install["changed_when"] == 'monitoring_scrape_token_install.stdout == "changed"'
+    assert "content" not in yaml.safe_dump(install)
 
 
 def test_old_admin_key_files_are_removed_from_the_host():

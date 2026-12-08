@@ -14,7 +14,7 @@ the change is applied.
 | Risk | **Low.** Prometheus restarts once (about 10 s). New RBAC objects only; nothing existing in the cluster changes. If a permission is missing, the affected targets go down and playbook 13 fails at "Wait for every scrape target to be up", loudly, with monitoring of the API path (blackbox probes) unaffected |
 | Error budget at approval | **Exhausted** (2026-12-07). Allowed under freeze exception 2 (security fix); also off the API path (host monitoring and three new RBAC objects). Undone in one step: see Backout |
 | Requested by | Platform owner, 2026-12-07; prepared by Claude |
-| Status | **Built and tested in CI. Not applied.** Owner steps below |
+| Status | **Applied 2026-12-08** (playbook 13, after the fix in #66). S2 to S5 passed; S6 waits for the next production-debug session |
 
 ## Justification
 
@@ -100,3 +100,16 @@ kubectl delete rolebinding,role kif:prometheus-scraper -n kube-system
 kubectl delete rolebinding,role kif:prometheus-scraper -n debug-system
 kubectl delete namespace kif-monitoring
 ```
+
+## Results (2026-12-08)
+
+| # | Result |
+|---|---|
+| S2 | Playbook 13: `ok=39 changed=7 failed=0` |
+| S3 | No `kubernetes-client.*` in the Prometheus config directory; the token file is present and mounted read-only at `/etc/prometheus-secrets/kubernetes-token` |
+| S4 | 6 series, all `1`: cAdvisor on all five nodes and kube-state-metrics. No scrape target down |
+| S5 | `yes`, `no`, `no`, `yes`, `no`, as expected: node proxy and kube-state-metrics only; no secrets, no writes, no other service proxy |
+| S6 | Pending: the next production-debug session |
+
+Follow-up: [CHG-2026-12-08-credentials-never-in-automation](CHG-2026-12-08-credentials-never-in-automation.md)
+takes the token and the kubeconfig out of Ansible variables altogether.
