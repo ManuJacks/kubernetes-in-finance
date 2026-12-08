@@ -1,0 +1,13 @@
+# Managed by Ansible (roles/monitoring) — do not edit manually.
+# Every 6 hours; Persistent=true runs a missed check soon after the host
+# wakes. CertificateExpiryUnknown tickets if a host goes unread for 2 days.
+[Unit]
+Description=Export Kubernetes certificate expiry dates every 6 hours
+
+[Timer]
+OnCalendar=*-*-* 00/6:17:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

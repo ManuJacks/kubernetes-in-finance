@@ -1,0 +1,44 @@
+# Kubernetes certificate expiry (CHG-2026-12-08-certificate-expiry-alerts).
+# Dates come from monitoring/collectors/cert-expiry-metrics.py, run every
+# 6 hours by the kif-cert-expiry user timer, through node-exporter's textfile
+# collector: kubeadm's certificates and kubeconfigs on each control plane,
+# and the host kubeconfig. Vault's certificate has its own alert (vault.yml).
+groups:
+  - name: certificates
+    rules:
+      # A ticket: a month is enough to renew in a planned change.
+      - alert: CertificateExpiringSoon
+        expr: (kif_certificate_expiry_timestamp_seconds - time()) < 30 * 86400
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.cert }} on {{ $labels.host }} expires in {{ $value | humanizeDuration }}."
+          runbook: docs/runbooks/certificate-renewal.md
+
+      # A page: at expiry the API server, etcd or the admin access stops
+      # working, and an expired control plane is far harder to repair than
+      # a renewal. Reached only if the 30-day ticket went unanswered for
+      # three weeks.
+      - alert: CertificateExpiryImminent
+        expr: (kif_certificate_expiry_timestamp_seconds - time()) < 7 * 86400
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.cert }} on {{ $labels.host }} expires in {{ $value | humanizeDuration }}; renew it now."
+          runbook: docs/runbooks/certificate-renewal.md
+
+      # The expiry alerts are only as fresh as the last read. Two days covers
+      # a weekend with the host asleep; the timer catches up on waking.
+      - alert: CertificateExpiryUnknown
+        expr: |
+          time() - kif_certificate_check_success_timestamp_seconds > 2 * 86400
+          or
+          absent(kif_certificate_check_success_timestamp_seconds)
+        for: 1h
+        labels:
+          severity: ticket
+        annotations:
+          summary: Certificate expiry dates have not been read for 2 days; the expiry alerts may be out of date.
+          runbook: docs/runbooks/certificate-renewal.md
