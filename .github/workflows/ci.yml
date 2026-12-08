@@ -109,14 +109,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
 
-      # Cluster CA and client credentials are installed only on the monitoring
-      # host by Ansible; promtool requires the files to exist, so use empty
-      # placeholders in a copy of the configuration.
+      # The cluster CA and Prometheus's ServiceAccount token are installed only
+      # on the monitoring host by Ansible; promtool requires the files to
+      # exist, so use empty placeholders in a copy of the configuration.
       - name: promtool check config
         run: |
           cp -r monitoring/prometheus "$RUNNER_TEMP/prometheus"
-          touch "$RUNNER_TEMP"/prometheus/kubernetes-{ca,client}.crt "$RUNNER_TEMP/prometheus/kubernetes-client.key"
+          touch "$RUNNER_TEMP/prometheus/kubernetes-ca.crt" "$RUNNER_TEMP/kubernetes-token"
           docker run --rm -v "$RUNNER_TEMP/prometheus:/etc/prometheus:ro" \
+            -v "$RUNNER_TEMP/kubernetes-token:/etc/prometheus-secrets/kubernetes-token:ro" \
             --entrypoint promtool "$PROMETHEUS_IMAGE" \
             check config /etc/prometheus/prometheus.yml
 
