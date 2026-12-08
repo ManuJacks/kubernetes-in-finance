@@ -386,8 +386,10 @@ node's `admin.conf` to the host as `~/.kube/kubernetes-in-finance.conf`.
 files should stay in `kif:platform-admins`. Verify this the first time: run
 `sudo kubeadm certs check-expiration`, then
 `kubectl --kubeconfig /etc/kubernetes/admin.conf auth whoami` on that node.
-The current admin certificates expire on **2027-12-08**; renew them in
-November 2027.
+The current admin certificates expire on **2027-12-08**, and kubeadm's own
+certificates on **2027-11-29**. Prometheus raises a ticket 30 days before any
+of them expires and pages at 7 days
+([certificate renewal](docs/runbooks/certificate-renewal.md)).
 
 ## Disaster recovery
 
