@@ -1,0 +1,16 @@
+# Managed by Ansible (roles/monitoring) — do not edit manually.
+# CHG-2026-12-08-certificate-expiry-alerts: reads certificate expiry dates
+# (dates only) from the host kubeconfig and, read-only over SSH, from each
+# control plane.
+[Unit]
+Description=Export Kubernetes certificate expiry dates as textfile metrics
+
+[Service]
+Type=oneshot
+Environment=TEXTFILE_DIR={{ monitoring_home }}/textfile
+Environment=KUBECONFIG_PATH={{ monitoring_kubeconfig }}
+Environment="CERT_HOSTS={% for h in groups['control_plane'] %}{{ h }}={{ hostvars[h].ansible_host }}{{ '' if loop.last else ' ' }}{% endfor %}"
+Environment=SSH_USER={{ hostvars[groups['control_plane'][0]].ansible_user }}
+Environment=SSH_KEY={{ hostvars[groups['control_plane'][0]].ansible_ssh_private_key_file }}
+ExecStart=/usr/bin/python3 -I {{ monitoring_home }}/config/collectors/cert-expiry-metrics.py
+TimeoutStartSec=5min

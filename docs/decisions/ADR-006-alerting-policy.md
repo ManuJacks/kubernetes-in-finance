@@ -166,6 +166,9 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `VaultUnavailable` | page | Same impact as sealed; the cause differs |
 | `VaultProbeAbsent` | ticket | Monitoring gap, no impact yet |
 | `VaultCertificateExpiringSoon` | ticket | Two weeks to rotate; impact only at expiry |
+| `CertificateExpiringSoon` | ticket | A Kubernetes certificate or kubeconfig expires within 30 days: a month to renew in a planned change ([certificate renewal](../runbooks/certificate-renewal.md)) |
+| `CertificateExpiryImminent` | page | Under 7 days to an outage that is certain at expiry and much harder to repair afterwards (an expired API server or etcd certificate stops the control plane); reached only if the 30-day ticket went unanswered for three weeks |
+| `CertificateExpiryUnknown` | ticket | Monitoring blind spot: expiry dates not read for 2 days |
 | `VaultBackupStale` | ticket | No automatic backup for 13 hours: the data is still live, and the usual cause (a sealed Vault) already pages ([ADR-009](ADR-009-vault-availability.md)) |
 | `VaultBackupUnknown` | ticket | The backup job is silent, so the backup's age is unknown (the [INC-2026-11-25](../incidents/INC-2026-11-25-etcd-backup-monitoring-blind.md) lesson) |
 | `VaultBackupNotOnUsb` | ticket | Backups only on the host's own disk for 7 days; the fix is to plug the USB disk in |

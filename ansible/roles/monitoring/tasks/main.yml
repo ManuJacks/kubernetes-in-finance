@@ -339,6 +339,32 @@
     enabled: true
     state: started
 
+- name: Install the certificate expiry collector user units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ansible_env.HOME }}/.config/systemd/user/{{ item }}"
+    mode: "0644"
+  loop:
+    - kif-cert-expiry.service
+    - kif-cert-expiry.timer
+
+- name: Enable the certificate expiry collector timer
+  ansible.builtin.systemd_service:
+    name: kif-cert-expiry.timer
+    scope: user
+    daemon_reload: true
+    enabled: true
+    state: started
+
+# One run now, so the metrics exist before the first timer run (dates only;
+# the script prints nothing secret).
+- name: Read certificate expiry dates now
+  ansible.builtin.systemd_service:
+    name: kif-cert-expiry.service
+    scope: user
+    state: started
+  changed_when: false
+
 - name: Install the sleep announcer user unit (dead man's switch)
   ansible.builtin.template:
     src: kif-sleep-announcer.service.j2

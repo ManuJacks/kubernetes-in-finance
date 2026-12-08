@@ -1,0 +1,99 @@
+# CHG-2026-12-08-certificate-expiry-alerts. promtool starts time() at 0, so
+# an expiry timestamp here is also the time left at the start of the test.
+rule_files:
+  - ../rules/certificates.yml
+
+evaluation_interval: 1m
+
+tests:
+  # 40 days left: quiet. 20 days: ticket. 5 days: ticket and page.
+  - interval: 1m
+    input_series:
+      - series: 'kif_certificate_expiry_timestamp_seconds{job="node", instance="127.0.0.1:9100", host="tf-ha-control1", cert="pki/apiserver.crt"}'
+        values: '3456000x20'
+      - series: 'kif_certificate_expiry_timestamp_seconds{job="node", instance="127.0.0.1:9100", host="tf-ha-control2", cert="admin.conf"}'
+        values: '1728000x20'
+      - series: 'kif_certificate_expiry_timestamp_seconds{job="node", instance="127.0.0.1:9100", host="engineering-host", cert="kubeconfig"}'
+        values: '432000x20'
+      - series: 'kif_certificate_check_success_timestamp_seconds{job="node", instance="127.0.0.1:9100", host="tf-ha-control1"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: CertificateExpiringSoon
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: CertificateExpiringSoon
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: node
+              instance: 127.0.0.1:9100
+              host: tf-ha-control2
+              cert: admin.conf
+            exp_annotations:
+              summary: "admin.conf on tf-ha-control2 expires in 19d 23h 45m 0s."
+              runbook: docs/runbooks/certificate-renewal.md
+          - exp_labels:
+              severity: ticket
+              job: node
+              instance: 127.0.0.1:9100
+              host: engineering-host
+              cert: kubeconfig
+            exp_annotations:
+              summary: "kubeconfig on engineering-host expires in 4d 23h 45m 0s."
+              runbook: docs/runbooks/certificate-renewal.md
+      - eval_time: 15m
+        alertname: CertificateExpiryImminent
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              job: node
+              instance: 127.0.0.1:9100
+              host: engineering-host
+              cert: kubeconfig
+            exp_annotations:
+              summary: "kubeconfig on engineering-host expires in 4d 23h 45m 0s; renew it now."
+              runbook: docs/runbooks/certificate-renewal.md
+      - eval_time: 15m
+        alertname: CertificateExpiryUnknown
+        exp_alerts: []
+
+  # Read every 6 hours until 12h, then nothing (the host unreachable, or the
+  # timer stopped): quiet through 2 days of silence, a ticket an hour later.
+  - interval: 1m
+    input_series:
+      - series: 'kif_certificate_check_success_timestamp_seconds{job="node", instance="127.0.0.1:9100", host="tf-ha-control3"}'
+        values: '0x359 21600x359 43200x3200'
+    alert_rule_test:
+      - eval_time: 59h
+        alertname: CertificateExpiryUnknown
+        exp_alerts: []
+      - eval_time: 62h
+        alertname: CertificateExpiryUnknown
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: node
+              instance: 127.0.0.1:9100
+              host: tf-ha-control3
+            exp_annotations:
+              summary: Certificate expiry dates have not been read for 2 days; the expiry alerts may be out of date.
+              runbook: docs/runbooks/certificate-renewal.md
+
+  # The collector has never written its file.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="node", instance="127.0.0.1:9100"}'
+        values: '1x90'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: CertificateExpiryUnknown
+        exp_alerts: []
+      - eval_time: 65m
+        alertname: CertificateExpiryUnknown
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+            exp_annotations:
+              summary: Certificate expiry dates have not been read for 2 days; the expiry alerts may be out of date.
+              runbook: docs/runbooks/certificate-renewal.md
