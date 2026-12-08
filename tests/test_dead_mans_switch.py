@@ -207,6 +207,26 @@ def test_a_failure_is_logged_without_secrets(tmp_path, capsys):
     assert KEY not in err and CHECK not in err and NTFY not in err
 
 
+def test_a_malformed_secret_file_is_never_echoed(tmp_path, capsys):
+    """urllib's error text contains the URL: a broken file must not reach the journal."""
+    bad = tmp_path / "ntfy"
+    bad.write_text("kif-notaurl0123456789\n")
+    assert ann.announce("suspend", "host going to sleep", ["sleep-announcer.py", str(bad)]) == {}
+    err = capsys.readouterr().err
+    assert "announcing suspend failed" in err and "kif-notaurl0123456789" not in err
+
+
+def test_a_failure_message_containing_the_url_is_redacted(tmp_path, capsys):
+    class Leaky(FakeOpener):
+        def __call__(self, request, timeout):
+            raise ValueError(f"URL can't contain control characters. {request.full_url!r}")
+
+    results = ann.announce("resume", "host woke up", config_files(tmp_path), opener=Leaky())
+    out = capsys.readouterr()
+    for text in [out.err, out.out, *results.values()]:
+        assert NTFY not in text and PING not in text and CHECK not in text and "kif-" not in text.replace("kif host", "")
+
+
 def test_without_healthchecks_files_only_ntfy_is_told(tmp_path):
     opener = FakeOpener()
     assert ann.announce("suspend", "host going to sleep", config_files(tmp_path, with_hc=False), opener=opener) == {"ntfy": "ok"}

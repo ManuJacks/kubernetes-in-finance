@@ -63,9 +63,14 @@
       changed_when: true
       failed_when: false
 
+    # The join ran with no_log (token and certificate key on its command
+    # line); its stderr is shown for diagnosis with both patterns masked.
     - name: Display control-plane join error
       ansible.builtin.debug:
-        msg: "{{ control_plane_join.stderr }}"
+        msg: >-
+          {{ control_plane_join.stderr
+             | regex_replace('[a-z0-9]{6}[.][a-z0-9]{16}', '<token>')
+             | regex_replace('[a-f0-9]{64}', '<hex>') }}
       when:
         - inventory_hostname != 'tf-ha-control1'
         - not control_plane_admin_conf.stat.exists

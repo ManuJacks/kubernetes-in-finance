@@ -107,12 +107,26 @@ def read_config(argv):
     return ntfy, None, None
 
 
+def redact(message, secrets):
+    """The message with every secret value (and any part of it) replaced.
+    urllib puts a malformed URL in its error text, so a broken secret file
+    would otherwise reach the journal."""
+    for secret in secrets:
+        for part in {secret, *secret.replace("://", "/").split("/")}:
+            if len(part) >= 8:
+                message = message.replace(part, "<redacted>")
+    return message
+
+
 def announce(tag, text, argv, attempts=1, retry_seconds=0.0, opener=urllib.request.urlopen, sleep=time.sleep):
     """Announce to every checker; retry the ones that failed. Returns the results."""
+    secrets = []
     try:
-        pairs = requests_for(tag, text, *read_config(argv))
+        config = read_config(argv)
+        secrets = [value for value in config if value]
+        pairs = requests_for(tag, text, *config)
     except (OSError, ValueError) as err:
-        print(f"announcing {tag} failed: {err}", file=sys.stderr, flush=True)
+        print(redact(f"announcing {tag} failed: {err}", secrets), file=sys.stderr, flush=True)
         return {}
     results = {}
     for attempt in range(attempts):
@@ -124,6 +138,7 @@ def announce(tag, text, argv, attempts=1, retry_seconds=0.0, opener=urllib.reque
             break
     for name, value in results.items():
         stream = sys.stdout if value == "ok" else sys.stderr
+        results[name] = value = redact(value, secrets)
         print(f"{tag} -> {name}: {value}", file=stream, flush=True)
     return results
 
