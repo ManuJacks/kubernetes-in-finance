@@ -134,8 +134,8 @@ See the [Platform Architecture Overview](docs/architecture/overview.md).
 
 | Decision | Document |
 |---|---|
-| Infrastructure environment | [ADR-001: Multipass](docs/decisions/ADR-001-multipass.md) |
-| Infrastructure automation | [ADR-002: Terraform and Ansible](docs/decisions/ADR-002-terraform-ansible.md) |
+| Infrastructure environment | [ADR-001: Multipass](docs/decisions/ADR-001-multipass.md) (accepted) |
+| Infrastructure automation | [ADR-002: Terraform and Ansible](docs/decisions/ADR-002-terraform-ansible.md) (accepted) |
 | Kubernetes bootstrap | [ADR-003: Kubernetes Bootstrap](docs/decisions/ADR-003-kubernetes-bootstrap.md) |
 | Networking | [ADR-004: Networking](docs/decisions/ADR-004-networking.md) |
 | CI orchestration | [ADR-005: GitHub Actions](docs/decisions/ADR-005-github-actions-orchestration.md) |
