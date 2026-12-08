@@ -63,15 +63,27 @@ cd ~/Code/kubernetes-in-finance && git pull --ff-only
 ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook ansible/playbooks/13-monitoring.yml
 ```
 
-The three token tasks should show `censored` in the output, and the run must
-end with `failed=0` (it waits for every scrape target to be up).
+The run must end with `failed=0` (it waits for every scrape target to be
+up). No token or certificate text may appear in the output; with `-v`, the
+token tasks print `censored`.
+
+**First apply, 2026-12-07: failed, no impact.** Playbook 13 stopped at
+"Apply the Prometheus scrape identity": the `kubernetes.core.k8s` modules
+need the Python `kubernetes` library, which the host does not have (the
+other roles use the `helm` binary or `kubectl`). It failed before the
+restart handler, so Prometheus kept running on the previous credential.
+Fixed by using `kubectl`, as `roles/vault-kubernetes-prereqs` does; the
+three tasks were then run against a stand-in `kubectl` with a sample token
+(file written `0644`, the token absent from the output even with `-v`).
+Lesson: a change that adds an Ansible module must be run, not only linted
+and dry-run with another tool.
 
 ## Test plan
 
 | # | Test | Pass when |
 |---|---|---|
 | S1 | CI: `tests/test_prometheus_scrape_identity.py` (no client certificate in the Prometheus config; every API-server job and its discovery use the token; no task reads `client-key-data`; every task touching the token or kubeconfig sets `no_log`; the old files are removed; the token is mounted into Prometheus only; the RBAC is exactly the table above, with no wildcards or writes; bindings name only the scraper). `promtool check config` with the token mounted. `kubectl apply --dry-run=server` of the manifest against the cluster (run while preparing) | CI green |
-| S2 | Playbook 13 | `failed=0`; the token tasks print `censored`; no certificate text in the output |
+| S2 | Playbook 13 | `failed=0`; no token or certificate text in the output |
 | S3 | After the run: `ls ~/.local/share/kubernetes-in-finance/monitoring/config/prometheus/` | No `kubernetes-client.*` |
 | S4 | Targets: `up{job=~"kubernetes-cadvisor\|kube-state-metrics"}` | 6 series, all `1` |
 | S5 | Least privilege, as the scraper (`SA=system:serviceaccount:kif-monitoring:prometheus-scraper`): `kubectl auth can-i --as=$SA get nodes --subresource=proxy`; `... list secrets -A`; `... delete pods -n debug-system`; `... get services/kube-state-metrics:http --subresource=proxy -n kube-system`; `... get services/coredns --subresource=proxy -n kube-system` | `yes`, `no`, `no`, `yes`, `no` |

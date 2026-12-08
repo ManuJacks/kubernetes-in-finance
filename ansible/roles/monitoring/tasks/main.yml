@@ -69,30 +69,43 @@
     mode: "0644"
   notify: Restart monitoring stack
 
+# kubectl, as roles/vault-kubernetes-prereqs does: the kubernetes.core k8s
+# modules need the Python kubernetes library, which the host does not have.
 - name: Apply the Prometheus scrape identity (ServiceAccount, token Secret, RBAC)
-  kubernetes.core.k8s:
-    kubeconfig: "{{ monitoring_kubeconfig }}"
-    src: "{{ role_path }}/files/prometheus-scraper.yaml"
-    state: present
-    apply: true
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - --kubeconfig
+      - "{{ monitoring_kubeconfig }}"
+      - apply
+      - -f
+      - "{{ role_path }}/files/prometheus-scraper.yaml"
+  register: monitoring_scrape_identity_apply
+  changed_when: "'created' in monitoring_scrape_identity_apply.stdout or 'configured' in monitoring_scrape_identity_apply.stdout"
 
 - name: Read the Prometheus scrape token
-  kubernetes.core.k8s_info:
-    kubeconfig: "{{ monitoring_kubeconfig }}"
-    kind: Secret
-    namespace: kif-monitoring
-    name: prometheus-scraper-token
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - --kubeconfig
+      - "{{ monitoring_kubeconfig }}"
+      - -n
+      - kif-monitoring
+      - get
+      - secret
+      - prometheus-scraper-token
+      - -o
+      - jsonpath={.data.token}
   register: monitoring_scrape_token_secret
-  until: >-
-    monitoring_scrape_token_secret.resources | length == 1 and
-    (monitoring_scrape_token_secret.resources[0].data | default({})).token is defined
+  until: monitoring_scrape_token_secret.stdout | length > 0
   retries: 10
   delay: 3
+  changed_when: false
   no_log: true
 
 - name: Install the Prometheus scrape token (stored outside the repository)
   ansible.builtin.copy:
-    content: "{{ monitoring_scrape_token_secret.resources[0].data.token | b64decode }}"
+    content: "{{ monitoring_scrape_token_secret.stdout | b64decode }}"
     dest: "{{ monitoring_home }}/secrets/prometheus-kubernetes-token"
     # Read by the Prometheus container (uid 65534); the directory stays 0700.
     mode: "0644"
