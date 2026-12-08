@@ -16,6 +16,7 @@ services:
       - --web.enable-lifecycle
     volumes:
       - {{ monitoring_home }}/config/prometheus:/etc/prometheus:ro
+      - {{ monitoring_home }}/secrets/prometheus-kubernetes-token:/etc/prometheus-secrets/kubernetes-token:ro
       - prometheus-data:/prometheus
     mem_limit: {{ monitoring_memory_limits.prometheus }}
 
