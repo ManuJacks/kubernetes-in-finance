@@ -5,7 +5,7 @@
 
 ## Context
 
-The platform has 60 alerts (15 pages, 44 tickets and the `Watchdog` heartbeat; count on 2026-12-07, inventory below; 41 on 2026-11-30) across the API SLO, etcd backups, recovery drills,
+The platform has 63 alerts (15 pages, 47 tickets and the `Watchdog` heartbeat; count on 2026-12-07 after [CHG-2026-12-07-overdue-detection-actions](../changes/CHG-2026-12-07-overdue-detection-actions.md), inventory below; 41 on 2026-11-30) across the API SLO, etcd backups, recovery drills,
 the alerting pipeline, node resources and (since kube-state-metrics) workload
 state. They reach one person through ntfy: `page` at urgent priority,
 repeating every 4 hours; `ticket` at default priority, repeating daily.
@@ -88,11 +88,23 @@ explains:
 |---|---|
 | `ApiAvailabilityFastBurn` | `ApiAvailabilitySlowBurn` |
 | `EtcdBackupMissing` | `EtcdBackupRPOAtRisk` |
-| `KubeNodeNotReady` | `KubePodStuckPending`, `KubeDeploymentReplicasUnavailable`, `KubeStatefulSetReplicasUnavailable`, `KubeDaemonSetPodsUnavailable` |
+| `KubeNodeNotReady` | `KubePodStuckPending`, `KubeDeploymentReplicasUnavailable`, `KubeStatefulSetReplicasUnavailable`, `KubeDaemonSetPodsUnavailable`, `ClusterNodeExporterDown` |
 
 The node-loss rule is cluster-wide because those alerts have no node label.
 An unrelated controller failure during a node outage stays hidden until the
-node recovers; it reappears then.
+node recovers.
+
+**Settling period.** The inhibit ends when the node page resolves, but pods
+on the recovered node take minutes to restart, and their tickets used to
+arrive then (PRB-2026-11-22-node-memory, action 6). The four symptom tickets
+now also stay quiet for 15 minutes after any node was NotReady
+(`cluster:nodes_not_ready_within_15m:count`), and their `for` starts only
+after that. A real controller failure outlasting a node outage is reported
+25 minutes after recovery instead of at once.
+
+**One view per node.** Memory, CPU and disk alerts use node-exporter where
+it runs and fall back to cAdvisor elsewhere, so one problem raises one
+alert.
 
 ### 6. Alerts are reviewed every two weeks
 
@@ -126,6 +138,8 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `AlertmanagerDown` | ticket | Cannot page about itself; visible in Grafana. The external dead man's switch pages for it from outside |
 | `Watchdog` | heartbeat | Always firing; routed only to the dead man's switch: healthchecks.io ([CHG-2026-12-07-dead-mans-switch-healthchecks](../changes/CHG-2026-12-07-dead-mans-switch-healthchecks.md)) and the ntfy heartbeat topic of the GitHub backstop ([CHG-2026-12-05-dead-mans-switch](../changes/CHG-2026-12-05-dead-mans-switch.md)); never to a person |
 | `AlertNotificationsFailing` | ticket | Delivery degraded; visible in Grafana |
+| `MultipassdDown` | ticket | The hypervisor daemon is down. If the VMs went with it, the API and node pages already fire; if not, nothing is affected yet, but no VM can be managed (a cause, not a symptom) |
+| `HostUnitStateUnknown` | ticket | Monitoring blind spot |
 | `KubeStateMetricsDown` | ticket | Monitoring blind spot |
 | `KubeNodeNotReady` | page | Redundancy gone; the next failure is an outage |
 | `KubeContainerOOMKilled` | page | Resource exhaustion has started (section 2) |
@@ -141,6 +155,7 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `TenantQuotaNearlyFull` | ticket | A tenant's next deploy may be rejected; not urgent until it is ([ADR-010](ADR-010-golden-path-onboarding.md)) |
 | `NodeMemoryPressureWarning` | ticket | Headroom shrinking |
 | `NodeMemoryPressureCritical` | page | OOM evictions imminent |
+| `ClusterNodeExporterDown` | ticket | Monitoring blind spot: that node's memory alerts fall back to cAdvisor, which misses tmpfs |
 | `HostMemoryHeadroomLow` | ticket | The host's memory reserve is spent; nothing fails yet ([capacity model](../architecture/capacity-model.md)) |
 | `HostMemoryExhaustionPredicted` | page | Host memory and swap run out within the hour; the VMs are the next to go (INC-2026-12-01) |
 | `NodeCpuHighUtilizationWarning` | ticket | Headroom shrinking |

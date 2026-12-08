@@ -8,7 +8,7 @@ Raised from the [alert review of 2026-11-22](../monitoring/alert-reviews/2026-11
 
 | Field | Value |
 |---|---|
-| State | Fix in Progress (action 5 open and overdue; action 4 done without meeting its 10-minute target) |
+| State | Fix in Progress (action 5 built, not yet applied; action 4 done without meeting its 10-minute target) |
 | Related incident | **None.** The platform was healthy, so there was no incident to open. Severity matrix: no impact, so no INC; the defect is in the monitoring, so it is a Problem |
 | Configuration item | Monitoring: Prometheus API availability burn-rate rules |
 | Problem owner | Platform Engineering |
@@ -93,7 +93,7 @@ Nothing alerted on the monitoring gap itself.
 | 2 | Prevent | Disable host suspend while the lab runs, or treat suspend as planned downtime with a silence | Lab owner | 2026-11-29 | Host configuration | No suspend entries in the journal over a week | **Done 2026-11-30, by owner decision:** the host keeps suspending, and time asleep is not counted by the SLO ([CHG-2026-11-30-realistic-error-budget](../changes/CHG-2026-11-30-realistic-error-budget.md)). Since 2026-12-05 a sleep announcer tells the dead man's switch, so a sleep is not paged. The verification column no longer applies |
 | 3 | Process | Alert quality review every two weeks; non-actionable pages must lead to a change | Platform Engineering | 2026-11-22 | [ADR-006](../decisions/ADR-006-alerting-policy.md), [alert review](../monitoring/alert-review.md) | First review 2026-11-22; next 2026-12-06 | Done |
 | 4 | Detect | External dead man's switch: Alertmanager sends an always-firing heartbeat to an external service that alerts when it stops | Platform Engineering | 2026-12-06 | Future CHG | Stop Prometheus; external alert within 10 minutes | **Done 2026-12-05, verification not met:** [CHG-2026-12-05](../changes/CHG-2026-12-05-dead-mans-switch.md) T5 paged 49 minutes after the last heartbeat (45-minute grace), and GitHub runs the checker only every few hours. [CHG-2026-12-07](../changes/CHG-2026-12-07-dead-mans-switch-healthchecks.md) aims for 35 minutes; 10 would need a faster heartbeat |
-| 5 | Process | Report SLO measurement coverage (share of expected probe samples present) next to the availability figure | Platform Engineering | 2026-12-06 | Future CHG | Dashboard shows coverage < 100% for 2026-11-21/22 | **Open, overdue** (due 2026-12-06; found in the 2026-12-07 document review) |
+| 5 | Process | Report SLO measurement coverage (share of expected probe samples present) next to the availability figure | Platform Engineering | 2026-12-06 | `sli:api_availability:coverage_30d`, Grafana **Measured (30 d)** next to the availability | `promtool`: a 2-hour sleep is not counted. About 16% on 2026-12-07 | **Built and tested in CI, not yet applied** ([CHG-2026-12-07-overdue-detection-actions](../changes/CHG-2026-12-07-overdue-detection-actions.md)); overdue since 2026-12-06 |
 
 ## Closure criteria
 

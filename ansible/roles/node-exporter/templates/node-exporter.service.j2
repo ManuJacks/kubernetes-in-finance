@@ -1,0 +1,22 @@
+# Managed by Ansible (roles/node-exporter) — do not edit manually.
+[Unit]
+Description=Prometheus node-exporter (node memory, CPU and disk for the host's Prometheus)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=node-exporter
+Group=node-exporter
+ExecStart={{ node_exporter_install_dir }}/node_exporter \
+  --web.listen-address={{ node_exporter_listen_address }} \
+  --no-collector.wifi \
+  --no-collector.hwmon
+Restart=on-failure
+MemoryMax={{ node_exporter_memory_max }}
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

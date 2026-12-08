@@ -1,0 +1,13 @@
+# Managed by Ansible (roles/monitoring) — do not edit manually.
+# Every 30 s, so MultipassdDown (for: 1m) raises its ticket within 2 minutes
+# (PRB-2026-11-22-hypervisor-single-point-of-failure action 5).
+[Unit]
+Description=Export host systemd unit state every 30 seconds
+
+[Timer]
+OnActiveSec=5s
+OnUnitActiveSec=30s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

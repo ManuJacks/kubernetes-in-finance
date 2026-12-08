@@ -274,6 +274,23 @@
     enabled: true
     state: started
 
+- name: Install the host unit state collector user units (multipassd)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ansible_env.HOME }}/.config/systemd/user/{{ item }}"
+    mode: "0644"
+  loop:
+    - kif-host-units.service
+    - kif-host-units.timer
+
+- name: Enable the host unit state collector timer
+  ansible.builtin.systemd_service:
+    name: kif-host-units.timer
+    scope: user
+    daemon_reload: true
+    enabled: true
+    state: started
+
 - name: Install the sleep announcer user unit (dead man's switch)
   ansible.builtin.template:
     src: kif-sleep-announcer.service.j2

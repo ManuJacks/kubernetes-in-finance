@@ -39,7 +39,7 @@ inhibit_rules:
   # controller failures during a node outage are hidden until it recovers.
   - source_matchers: [alertname="KubeNodeNotReady"]
     target_matchers:
-      - alertname=~"KubePodStuckPending|KubeDeploymentReplicasUnavailable|KubeStatefulSetReplicasUnavailable|KubeDaemonSetPodsUnavailable"
+      - alertname=~"KubePodStuckPending|KubeDeploymentReplicasUnavailable|KubeStatefulSetReplicasUnavailable|KubeDaemonSetPodsUnavailable|ClusterNodeExporterDown"
 
 receivers:
   - name: heartbeat
