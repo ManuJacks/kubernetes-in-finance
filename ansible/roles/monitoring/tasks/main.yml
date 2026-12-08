@@ -56,27 +56,56 @@
     mode: "0644"
   notify: Restart monitoring stack
 
-- name: Install cluster credentials for Prometheus kubelet and cadvisor metrics scraping
+# Prometheus reads the cluster with its own least-privilege identity
+# (files/prometheus-scraper.yaml), not the kubeadm admin credential
+# (CHG-2026-12-07-prometheus-scrape-identity). Every task that handles the
+# token sets no_log, so it never appears in playbook output.
+- name: Install the cluster CA for Prometheus (CA certificate only)
   ansible.builtin.copy:
-    content: "{{ item.content }}"
-    dest: "{{ monitoring_home }}/config/prometheus/{{ item.filename }}"
-    mode: "{{ item.mode }}"
+    content: >-
+      {{ ((monitoring_kubeconfig_raw.content | b64decode | from_yaml).clusters[0].cluster['certificate-authority-data'])
+         | b64decode }}
+    dest: "{{ monitoring_home }}/config/prometheus/kubernetes-ca.crt"
+    mode: "0644"
+  notify: Restart monitoring stack
+
+- name: Apply the Prometheus scrape identity (ServiceAccount, token Secret, RBAC)
+  kubernetes.core.k8s:
+    kubeconfig: "{{ monitoring_kubeconfig }}"
+    src: "{{ role_path }}/files/prometheus-scraper.yaml"
+    state: present
+    apply: true
+
+- name: Read the Prometheus scrape token
+  kubernetes.core.k8s_info:
+    kubeconfig: "{{ monitoring_kubeconfig }}"
+    kind: Secret
+    namespace: kif-monitoring
+    name: prometheus-scraper-token
+  register: monitoring_scrape_token_secret
+  until: >-
+    monitoring_scrape_token_secret.resources | length == 1 and
+    (monitoring_scrape_token_secret.resources[0].data | default({})).token is defined
+  retries: 10
+  delay: 3
+  no_log: true
+
+- name: Install the Prometheus scrape token (stored outside the repository)
+  ansible.builtin.copy:
+    content: "{{ monitoring_scrape_token_secret.resources[0].data.token | b64decode }}"
+    dest: "{{ monitoring_home }}/secrets/prometheus-kubernetes-token"
+    # Read by the Prometheus container (uid 65534); the directory stays 0700.
+    mode: "0644"
+  no_log: true
+  notify: Restart monitoring stack
+
+- name: Remove the admin client certificate and key Prometheus used before
+  ansible.builtin.file:
+    path: "{{ monitoring_home }}/config/prometheus/{{ item }}"
+    state: absent
   loop:
-    - filename: kubernetes-ca.crt
-      content: >-
-        {{ ((monitoring_kubeconfig_raw.content | b64decode | from_yaml).clusters[0].cluster['certificate-authority-data'])
-           | b64decode }}
-      mode: "0644"
-    - filename: kubernetes-client.crt
-      content: >-
-        {{ ((monitoring_kubeconfig_raw.content | b64decode | from_yaml).users[0].user['client-certificate-data'])
-           | b64decode }}
-      mode: "0644"
-    - filename: kubernetes-client.key
-      content: >-
-        {{ ((monitoring_kubeconfig_raw.content | b64decode | from_yaml).users[0].user['client-key-data'])
-           | b64decode }}
-      mode: "0644"
+    - kubernetes-client.crt
+    - kubernetes-client.key
   notify: Restart monitoring stack
 
 - name: Generate the Grafana admin password (stored outside the repository)

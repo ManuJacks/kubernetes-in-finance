@@ -83,7 +83,7 @@ A session exists but its metrics cannot be scraped. Run the three checks in
 |---|---|
 | `connection refused` / `i/o timeout` | The Cilium allow is missing or does not match the pod's labels |
 | `404` | The image is older than production-debug 0.4.0: no `metrics` container |
-| `403` | The Prometheus client certificate lost access to the pod proxy |
+| `403` | Prometheus's ServiceAccount (`kif-monitoring/prometheus-scraper`) lost access to the pod proxy: re-run playbook 13, which re-applies its Role in `debug-system` |
 
 The incident itself is unaffected.
 

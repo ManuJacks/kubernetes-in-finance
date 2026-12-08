@@ -1,0 +1,111 @@
+# Cluster identity for Prometheus on the engineering host
+# (CHG-2026-12-07-prometheus-scrape-identity). Applied by roles/monitoring.
+#
+# Prometheus reads three things through the API server and nothing else:
+#   - each kubelet's cAdvisor metrics, through the node proxy
+#   - kube-state-metrics, through the service proxy in kube-system
+#   - production-debug MCP pods in debug-system: discovery and pod proxy
+# It does not use the kubeadm admin credential.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kif-monitoring
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus-scraper
+  namespace: kif-monitoring
+automountServiceAccountToken: false
+---
+# A token bound to the ServiceAccount, read by Ansible and installed on the
+# host. Rotate it by deleting this Secret and re-running playbook 13.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: prometheus-scraper-token
+  namespace: kif-monitoring
+  annotations:
+    kubernetes.io/service-account.name: prometheus-scraper
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kif:prometheus-scraper
+rules:
+  # /api/v1/nodes/<node>/proxy/metrics/cadvisor. The node proxy reaches the
+  # kubelet API, so this is narrower than cluster-admin but not read-only
+  # metrics: see the change record.
+  - apiGroups: [""]
+    resources: [nodes/proxy]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kif:prometheus-scraper
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kif:prometheus-scraper
+subjects:
+  - kind: ServiceAccount
+    name: prometheus-scraper
+    namespace: kif-monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kif:prometheus-scraper
+  namespace: kube-system
+rules:
+  # /api/v1/namespaces/kube-system/services/kube-state-metrics:http/proxy/metrics
+  - apiGroups: [""]
+    resources: [services/proxy]
+    resourceNames: [kube-state-metrics, "kube-state-metrics:http"]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kif:prometheus-scraper
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kif:prometheus-scraper
+subjects:
+  - kind: ServiceAccount
+    name: prometheus-scraper
+    namespace: kif-monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kif:prometheus-scraper
+  namespace: debug-system
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods/proxy]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kif:prometheus-scraper
+  namespace: debug-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kif:prometheus-scraper
+subjects:
+  - kind: ServiceAccount
+    name: prometheus-scraper
+    namespace: kif-monitoring

@@ -96,15 +96,17 @@ scrape_configs:
 
   # Per-container resource usage from each kubelet's cAdvisor, through the
   # API server node proxy (the kubelets are not reachable from the host
-  # otherwise). Credentials are installed from the kubeconfig by Ansible.
+  # otherwise). Prometheus uses its own ServiceAccount token, installed by
+  # Ansible (roles/monitoring/files/prometheus-scraper.yaml), not the admin
+  # credential.
   - job_name: kubernetes-cadvisor
     scrape_interval: 15s
     scrape_timeout: 10s
     scheme: https
+    authorization: &cluster_auth
+      credentials_file: /etc/prometheus-secrets/kubernetes-token
     tls_config: &cluster_tls
       ca_file: /etc/prometheus/kubernetes-ca.crt
-      cert_file: /etc/prometheus/kubernetes-client.crt
-      key_file: /etc/prometheus/kubernetes-client.key
     static_configs:
       - targets: ["10.97.3.100:6443"]
         labels: {node: tf-ha-control1, endpoint: cadvisor}
@@ -131,6 +133,7 @@ scrape_configs:
     scrape_timeout: 10s
     scheme: https
     metrics_path: /api/v1/namespaces/kube-system/services/kube-state-metrics:http/proxy/metrics
+    authorization: *cluster_auth
     tls_config: *cluster_tls
     static_configs:
       - targets: ["10.97.3.100:6443"]
@@ -158,10 +161,12 @@ scrape_configs:
     scrape_interval: 15s
     scrape_timeout: 10s
     scheme: https
+    authorization: *cluster_auth
     tls_config: *cluster_tls
     kubernetes_sd_configs:
       - role: pod
         api_server: https://10.97.3.100:6443
+        authorization: *cluster_auth
         tls_config: *cluster_tls
         namespaces:
           names: [debug-system]
