@@ -29,10 +29,8 @@ WRITERS = ("copy", "template", "lineinfile", "blockinfile")
 
 # (file, task name) -> why its output holds no secret although it reads one.
 REVIEWED = {
-    ("ansible/roles/monitoring/tasks/main.yml", "Install the cluster CA for probe TLS verification (CA certificate only)"):
-        "extracts only certificate-authority-data, a public certificate",
-    ("ansible/roles/monitoring/tasks/main.yml", "Install the cluster CA for Prometheus (CA certificate only)"):
-        "extracts only certificate-authority-data, a public certificate",
+    ("ansible/roles/monitoring/tasks/main.yml", "Install the Prometheus scrape token (written by kubectl, never held by Ansible)"):
+        "kubectl writes the token straight to its file inside one command; Ansible sees only changed/unchanged",
     ("ansible/roles/monitoring/tasks/main.yml", "Require the healthchecks.io files"):
         "assert with quiet: true; prints the expression and fail_msg, never the value",
     ("ansible/playbooks/07-join-control-planes.yml", "Display control-plane join error"):
@@ -122,7 +120,7 @@ def test_tasks_handling_credential_text_set_no_log():
 
 def test_secret_variables_do_not_flow_into_logged_tasks():
     names = secret_vars()
-    assert {"kubeadm_bootstrap_token", "monitoring_scrape_token_secret", "monitoring_kubeconfig_raw"} <= names
+    assert {"kubeadm_bootstrap_token", "kubeadm_certificate_key"} <= names
     for rel, task, no_log in TASKS:
         if no_log or (rel, task.get("name")) in REVIEWED:
             continue
@@ -163,10 +161,11 @@ def test_reviewed_exceptions_still_exist_and_are_safe():
     hc = present[("ansible/roles/monitoring/tasks/main.yml", "Require the healthchecks.io files")]
     assert hc["ansible.builtin.assert"]["quiet"] is True
     assert "monitoring_hc_ping_url" not in hc["ansible.builtin.assert"]["fail_msg"]
-    for name in ("Install the cluster CA for probe TLS verification (CA certificate only)",
-                 "Install the cluster CA for Prometheus (CA certificate only)"):
-        body = yaml.safe_dump(present[("ansible/roles/monitoring/tasks/main.yml", name)])
-        assert "certificate-authority-data" in body and "client-" not in body
+    token = present[("ansible/roles/monitoring/tasks/main.yml",
+                     "Install the Prometheus scrape token (written by kubectl, never held by Ansible)")]
+    script = token["ansible.builtin.shell"]
+    assert '| base64 -d > "$tmp"' in script and "echo" not in script.split("base64 -d")[0].split("\n")[-1]
+    assert token["changed_when"] == 'monitoring_scrape_token_install.stdout == "changed"'
 
 
 def test_no_task_prints_a_secret_with_debug():
