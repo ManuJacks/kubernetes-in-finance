@@ -64,6 +64,8 @@
     owner: vault
     group: vault
     mode: "0600"
+  # --diff would print the private key.
+  diff: false
   loop: [tls.crt, tls.key]
   when: vault_tls_source_dir | length > 0
   notify: Restart vault
