@@ -5,7 +5,10 @@
   gather_facts: true
   serial: 1
 
+  # node-hygiene: no background apt on the load balancers either
+  # (PRB-2026-11-22-node-memory-exhaustion action 8).
   roles:
+    - node-hygiene
     - timesync
     - haproxy
     - keepalived
