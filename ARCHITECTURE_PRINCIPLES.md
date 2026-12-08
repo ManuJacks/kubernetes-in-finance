@@ -16,6 +16,20 @@ Security requirements must influence architecture from the beginning.
 Apply least privilege, defence in depth, secure defaults, explicit trust
 boundaries and controlled secret handling.
 
+Credentials do not pass through automation variables or output. Automation
+prints what it handles: Ansible shows loop items always, module arguments
+and results at `-v`, file contents under `--diff`, and details on failure,
+and it masks nothing by itself. In order of preference:
+
+1. The tool that produces a secret writes it straight to its destination;
+   the automation sees only whether it changed.
+2. Files are copied file to file, never through a variable's content.
+3. Where a value must cross hosts (a join token), it is short-lived and every
+   task that touches it sets `no_log`.
+
+`tests/test_no_secret_output.py` enforces the third rule across the tree;
+the first two are the design.
+
 ## 3. Availability must be demonstrated
 
 Do not equate multiple replicas with high availability.

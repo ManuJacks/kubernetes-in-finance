@@ -34,17 +34,28 @@
     - heartbeat
   notify: Restart monitoring stack
 
-- name: Read the cluster kubeconfig
-  ansible.builtin.slurp:
-    src: "{{ monitoring_kubeconfig }}"
-  register: monitoring_kubeconfig_raw
-  no_log: true
+# Only the public cluster CA is read from the kubeconfig: kubectl selects it,
+# so the kubeconfig's client key never enters an Ansible variable
+# (ARCHITECTURE_PRINCIPLES.md, principle 2).
+- name: Read the cluster CA from the kubeconfig (public certificate only)
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - --kubeconfig
+      - "{{ monitoring_kubeconfig }}"
+      - config
+      - view
+      - --raw
+      - --minify
+      - -o
+      - jsonpath={.clusters[0].cluster.certificate-authority-data}
+  register: monitoring_cluster_ca
+  changed_when: false
+  failed_when: monitoring_cluster_ca.rc != 0 or monitoring_cluster_ca.stdout | length == 0
 
 - name: Install the cluster CA for probe TLS verification (CA certificate only)
   ansible.builtin.copy:
-    content: >-
-      {{ ((monitoring_kubeconfig_raw.content | b64decode | from_yaml).clusters[0].cluster['certificate-authority-data'])
-         | b64decode }}
+    content: "{{ monitoring_cluster_ca.stdout | b64decode }}"
     dest: "{{ monitoring_home }}/config/blackbox/kubernetes-ca.crt"
     mode: "0644"
   notify: Restart monitoring stack
@@ -58,13 +69,10 @@
 
 # Prometheus reads the cluster with its own least-privilege identity
 # (files/prometheus-scraper.yaml), not the kubeadm admin credential
-# (CHG-2026-12-07-prometheus-scrape-identity). Every task that handles the
-# token sets no_log, so it never appears in playbook output.
+# (CHG-2026-12-07-prometheus-scrape-identity).
 - name: Install the cluster CA for Prometheus (CA certificate only)
   ansible.builtin.copy:
-    content: >-
-      {{ ((monitoring_kubeconfig_raw.content | b64decode | from_yaml).clusters[0].cluster['certificate-authority-data'])
-         | b64decode }}
+    content: "{{ monitoring_cluster_ca.stdout | b64decode }}"
     dest: "{{ monitoring_home }}/config/prometheus/kubernetes-ca.crt"
     mode: "0644"
   notify: Restart monitoring stack
@@ -83,33 +91,31 @@
   register: monitoring_scrape_identity_apply
   changed_when: "'created' in monitoring_scrape_identity_apply.stdout or 'configured' in monitoring_scrape_identity_apply.stdout"
 
-- name: Read the Prometheus scrape token
-  ansible.builtin.command:
-    argv:
-      - kubectl
-      - --kubeconfig
-      - "{{ monitoring_kubeconfig }}"
-      - -n
-      - kif-monitoring
-      - get
-      - secret
-      - prometheus-scraper-token
-      - -o
-      - jsonpath={.data.token}
-  register: monitoring_scrape_token_secret
-  until: monitoring_scrape_token_secret.stdout | length > 0
-  retries: 10
-  delay: 3
-  changed_when: false
-  no_log: true
-
-- name: Install the Prometheus scrape token (stored outside the repository)
-  ansible.builtin.copy:
-    content: "{{ monitoring_scrape_token_secret.stdout | b64decode }}"
-    dest: "{{ monitoring_home }}/secrets/prometheus-kubernetes-token"
+# kubectl writes the token straight to its file: the value never enters an
+# Ansible variable, so no output path (loop items, -v, --diff, a failure)
+# can show it. Ansible sees only "changed" or "unchanged".
+- name: Install the Prometheus scrape token (written by kubectl, never held by Ansible)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 077
+    dest="{{ monitoring_home }}/secrets/prometheus-kubernetes-token"
+    tmp="$(mktemp "$dest.XXXXXX")"
+    trap 'rm -f "$tmp"' EXIT
+    for _ in $(seq 1 10); do
+      # Retried: the token controller fills the Secret a moment after apply.
+      kubectl --kubeconfig "{{ monitoring_kubeconfig }}" -n kif-monitoring \
+        get secret prometheus-scraper-token -o jsonpath='{.data.token}' | base64 -d > "$tmp" || true
+      [ -s "$tmp" ] && break
+      sleep 3
+    done
+    [ -s "$tmp" ] || { echo "the token Secret was not populated" >&2; exit 1; }
     # Read by the Prometheus container (uid 65534); the directory stays 0700.
-    mode: "0644"
-  no_log: true
+    chmod 0644 "$tmp"
+    if cmp -s "$tmp" "$dest"; then echo unchanged; else mv "$tmp" "$dest"; echo changed; fi
+  args:
+    executable: /bin/bash
+  register: monitoring_scrape_token_install
+  changed_when: monitoring_scrape_token_install.stdout == "changed"
   notify: Restart monitoring stack
 
 - name: Remove the admin client certificate and key Prometheus used before
