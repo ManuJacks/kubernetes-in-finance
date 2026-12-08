@@ -14,7 +14,7 @@ the change is applied.
 | Risk | **Low.** Prometheus restarts once (about 10 s). On each control plane, every 6 hours: one SSH login that runs `openssl` on certificate files and prints dates. Nothing on the cluster changes. The risk is a false page; see Expected effect |
 | Error budget at approval | **Exhausted**, −102.4 min (2026-12-08 19:28Z). Allowed under freeze exception 3: host monitoring, off the API path, and read-only on the control planes. Undone in one step: see Backout |
 | Requested by | Platform owner, 2026-12-08 ("How do I track the credential expiry dates so I don't miss them?", then "Yes please build this now"); prepared by Claude |
-| Status | **Built and tested in CI. Not applied.** Owner step below |
+| Status | **Applied 2026-12-08** (playbook 13, 20:00Z). E1 to E4 passed; see Results |
 
 ## Justification
 
@@ -90,7 +90,7 @@ once.
 | # | Test | Pass when |
 |---|---|---|
 | E1 | CI: `certificates.test.yml` (40 days quiet, 20 days ticket, 5 days ticket and page; no read for 2 days tickets an hour later; no data at all tickets). `test_cert_expiry.py`: the remote script against real openssl certificates prints only dates and names, never the key; an unreadable certificate fails the host; any other line is rejected; an unreachable host keeps its dates and success time; the units and role are wired. Mutation: removing the empty-date guard, or dropping the kept dates, fails a test | CI green |
-| E2 | The collector against the lab while preparing (no SSH agent, as under systemd) | Done 2026-12-08: 46 series, 4 hosts read, dates as in Justification |
+| E2 | The collector against the lab while preparing (no SSH agent, as under systemd) | Done 2026-12-08: 45 series (41 certificates, 4 success times), 4 hosts read, dates as in Justification |
 | E3 | Playbook 13 on the host | `failed=0`; `systemctl --user list-timers kif-cert-expiry.timer` shows the next run |
 | E4 | `kif_certificate_check_success_timestamp_seconds` in Prometheus | 4 series, each within the last 6 hours; no certificate alert firing |
 
@@ -106,3 +106,17 @@ systemctl --user disable --now kif-cert-expiry.timer
 ```
 
 Then revert this change and re-run playbook 13.
+
+## Results (2026-12-08)
+
+| # | Result |
+|---|---|
+| E1 | CI green on #70 |
+| E2 | As above |
+| E3 | Playbook 13 `failed=0`. The timer is enabled (next run 23:23Z); the first run finished with status 0 in 4 s, and its journal holds only the start and finish lines |
+| E4 | 4 hosts read at 20:00:22Z; 41 expiry series; soonest expiry 356 days away. `cert_expiry.prom` is `0644` and contains no certificate or key text. All three rules loaded `ok`. 18 scrape targets up, none down. Firing: only `ApiAvailabilityBudgetExhausted` and `Watchdog` |
+
+`CertificateExpiryUnknown` showed `pending` for about a minute after
+Prometheus restarted, before the first scrape of the new file (`absent()`).
+It cleared on the next evaluation; the rule's `for: 1h` is what keeps a
+restart from raising a ticket.
