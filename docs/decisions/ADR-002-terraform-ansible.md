@@ -1,6 +1,9 @@
 # ADR-002: Separate Infrastructure Provisioning and Configuration Management
 
-- **Status:** In use since 2026-11-02: Terraform and Ansible build and configure the platform. Never formally marked Accepted; status corrected in the 2026-12-07 document review
+- **Status:** **Accepted** 2026-12-08 by the platform owner. In use since
+  2026-11-02, and used to rebuild the platform in the
+  [2026-11-29 DR](../dr/DR-PLAN-full-platform.md); the formal acceptance was
+  missing until the 2026-12-07 document review found it.
 - **Date:** 2026-11-02
 
 ## Context
