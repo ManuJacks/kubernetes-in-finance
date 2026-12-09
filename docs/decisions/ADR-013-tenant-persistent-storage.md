@@ -3,6 +3,9 @@
 - **Status:** **Accepted** 2026-12-05 by the platform owner: option A,
   local-path-provisioner. Proposed the same day, prepared by Claude.
   **Not installed yet:** it is applied after the error budget is at least Low.
+  Prepared 2026-12-08 as [CHG-2026-12-08-local-path-storage](../changes/CHG-2026-12-08-local-path-storage.md)
+  (non-default StorageClass). The ledger backup named below as the recovery
+  is not built; [CHG-2026-12-08-ledger-deploy](../changes/CHG-2026-12-08-ledger-deploy.md) asks for that decision.
 - **Scope:** tenant namespaces (`app-*`) that need data to outlive a pod
 
 ## Context
