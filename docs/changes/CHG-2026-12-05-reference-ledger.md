@@ -58,6 +58,11 @@ stats`, 2026-12-05), under a 64 MiB limit.
 
 ## To deploy (owner decisions, in this order)
 
+Prepared on 2026-12-08 as three change records, applied in sequence after
+the freeze: [storage](CHG-2026-12-08-local-path-storage.md),
+[signed release](CHG-2026-12-08-ledger-signed-release.md),
+[deploy and drill](CHG-2026-12-08-ledger-deploy.md).
+
 1. The error budget at least Low (projected around 2026-12-29). The host
    memory budget is decided (2026-12-05,
    [capacity model](../architecture/capacity-model.md)).
