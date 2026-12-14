@@ -138,6 +138,8 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `AlertmanagerDown` | ticket | Cannot page about itself; visible in Grafana. The external dead man's switch pages for it from outside |
 | `Watchdog` | heartbeat | Always firing; routed only to the dead man's switch: healthchecks.io ([CHG-2026-12-07-dead-mans-switch-healthchecks](../changes/CHG-2026-12-07-dead-mans-switch-healthchecks.md)) and the ntfy heartbeat topic of the GitHub backstop ([CHG-2026-12-05-dead-mans-switch](../changes/CHG-2026-12-05-dead-mans-switch.md)); never to a person |
 | `AlertNotificationsFailing` | ticket | Delivery degraded; visible in Grafana |
+| `PrometheusStorageNearSizeCap` | ticket | Over 80% of the size cap for an hour: nothing lost yet, a day to raise the cap ([PRB-2026-12-14](../problems/PRB-2026-12-14-prometheus-size-retention.md)) |
+| `PrometheusDataDeletedBySize` | ticket | History was deleted: the error budget may read better than it is. Nothing is failing now ([PRB-2026-12-14](../problems/PRB-2026-12-14-prometheus-size-retention.md)) |
 | `MultipassdDown` | ticket | The hypervisor daemon is down. If the VMs went with it, the API and node pages already fire; if not, nothing is affected yet, but no VM can be managed (a cause, not a symptom) |
 | `HostUnitStateUnknown` | ticket | Monitoring blind spot |
 | `KubeStateMetricsDown` | ticket | Monitoring blind spot |

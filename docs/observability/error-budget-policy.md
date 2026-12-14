@@ -233,3 +233,27 @@ Decisions:
    the reference workload now waits only on the budget being at least Low,
    its storage ([ADR-013](../decisions/ADR-013-tenant-persistent-storage.md))
    and a signed release.
+
+### 2026-12-14: still frozen; Prometheus's reading is not the state
+
+| | |
+|---|---|
+| State | **Exhausted**, by the records. Prometheus reads **+46.5 minutes (100%)** over 77.5 counted hours, because its size cap deleted everything before 2026-12-07 16:11Z, including the failures that exhaust the budget ([PRB-2026-12-14](../problems/PRB-2026-12-14-prometheus-size-retention.md)) |
+| Projected end of freeze | Unchanged: not before **2026-12-31**. Even at 280 counted hours the allowance is 168 minutes, and the DR rehearsal (48.5), INC-2026-12-01 (about 103) and the 2026-12-02 reboot (16.5) stay in the window until 2026-12-29, 2026-12-31 and 2027-01-01 |
+
+Decisions:
+
+1. **Until 2027-01-07, the state comes from the records.** That is 30 days
+   after the oldest retained data; from then on Prometheus's window is
+   whole again. Until then a change record states both: Prometheus's
+   figure, and the state by the records with its reasoning.
+2. **The size cap is fixed and watched**
+   ([CHG-2026-12-14-prometheus-retention](../changes/CHG-2026-12-14-prometheus-retention.md)):
+   allowed, exception 1 (it fixes what corrupted the budget's measurement)
+   and exception 3 (host monitoring).
+3. **After 2026-12-31,** with INC-2026-12-01 out of the window, the only
+   recorded failures left are the 2026-12-02 reboot's 16.5 minutes (until
+   2027-01-01). Prometheus's own figure then agrees with the records in
+   direction, so the post-freeze changes
+   ([local-path storage](../changes/CHG-2026-12-08-local-path-storage.md)
+   first) may start once it reads Low or Healthy on 2026-12-31 or later.
