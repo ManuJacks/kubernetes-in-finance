@@ -1,0 +1,75 @@
+# PRB-2026-12-14-prometheus-size-retention.
+rule_files:
+  - ../rules/prometheus-storage.yml
+
+evaluation_interval: 1m
+
+tests:
+  # Replays 2026-12-14: 822 MB of a 1 GiB cap (77%), growing 115 MB a day.
+  # Quiet at 77%; the ticket an hour after crossing 80%.
+  - interval: 1m
+    input_series:
+      - series: 'prometheus_tsdb_storage_blocks_bytes{job="prometheus", instance="127.0.0.1:9090"}'
+        values: '676847204x60 760000000x130'
+      - series: 'prometheus_tsdb_wal_storage_size_bytes{job="prometheus", instance="127.0.0.1:9090"}'
+        values: '128631108x190'
+      - series: 'prometheus_tsdb_head_chunks_storage_size_bytes{job="prometheus", instance="127.0.0.1:9090"}'
+        values: '16347447x190'
+      - series: 'prometheus_tsdb_retention_limit_bytes{job="prometheus", instance="127.0.0.1:9090"}'
+        values: '1073741824x190'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: PrometheusStorageNearSizeCap
+        exp_alerts: []
+      - eval_time: 110m
+        alertname: PrometheusStorageNearSizeCap
+        exp_alerts: []
+      - eval_time: 125m
+        alertname: PrometheusStorageNearSizeCap
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: prometheus
+              instance: 127.0.0.1:9090
+            exp_annotations:
+              summary: "Prometheus uses 84.28% of its size cap; at the cap it deletes its oldest data, including SLO history."
+              runbook: docs/monitoring/README.md
+
+  # No size cap configured (limit 0): no ratio, no alert.
+  - interval: 1m
+    input_series:
+      - series: 'prometheus_tsdb_storage_blocks_bytes{job="prometheus", instance="127.0.0.1:9090"}'
+        values: '900000000x90'
+      - series: 'prometheus_tsdb_wal_storage_size_bytes{job="prometheus", instance="127.0.0.1:9090"}'
+        values: '0x90'
+      - series: 'prometheus_tsdb_head_chunks_storage_size_bytes{job="prometheus", instance="127.0.0.1:9090"}'
+        values: '0x90'
+      - series: 'prometheus_tsdb_retention_limit_bytes{job="prometheus", instance="127.0.0.1:9090"}'
+        values: '0x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: PrometheusStorageNearSizeCap
+        exp_alerts: []
+
+  # A size retention at 30m: ticket at once, resolved an hour later.
+  - interval: 1m
+    input_series:
+      - series: 'prometheus_tsdb_size_retentions_total{job="prometheus", instance="127.0.0.1:9090"}'
+        values: '0x30 1x120'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: PrometheusDataDeletedBySize
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: PrometheusDataDeletedBySize
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              job: prometheus
+              instance: 127.0.0.1:9090
+            exp_annotations:
+              summary: Prometheus deleted its oldest data to stay under its size cap; SLO, error budget and drill history are now shorter than configured.
+              runbook: docs/monitoring/README.md
+      - eval_time: 95m
+        alertname: PrometheusDataDeletedBySize
+        exp_alerts: []

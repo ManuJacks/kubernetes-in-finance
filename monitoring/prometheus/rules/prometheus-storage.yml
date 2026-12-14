@@ -1,0 +1,37 @@
+---
+# Prometheus's own storage (PRB-2026-12-14-prometheus-size-retention). The
+# SLO, error budget, drill and alert-review figures are only as long as the
+# history Prometheus keeps. Its size cap (--storage.tsdb.retention.size)
+# deletes the oldest data without a word; these make that visible.
+groups:
+  - name: prometheus-storage
+    rules:
+      - record: prometheus:storage_used:ratio_of_size_cap
+        expr: |
+          (
+            prometheus_tsdb_storage_blocks_bytes
+            + prometheus_tsdb_wal_storage_size_bytes
+            + prometheus_tsdb_head_chunks_storage_size_bytes
+          )
+          / (prometheus_tsdb_retention_limit_bytes > 0)
+
+      # Before anything is lost: a ticket with room to act (raise the cap,
+      # or drop series).
+      - alert: PrometheusStorageNearSizeCap
+        expr: prometheus:storage_used:ratio_of_size_cap > 0.8
+        for: 1h
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Prometheus uses {{ $value | humanizePercentage }} of its size cap; at the cap it deletes its oldest data, including SLO history."
+          runbook: docs/monitoring/README.md
+
+      # After: history was deleted. The error budget may now read better than
+      # it is, because the failures it counted are gone.
+      - alert: PrometheusDataDeletedBySize
+        expr: increase(prometheus_tsdb_size_retentions_total[1h]) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: Prometheus deleted its oldest data to stay under its size cap; SLO, error budget and drill history are now shorter than configured.
+          runbook: docs/monitoring/README.md

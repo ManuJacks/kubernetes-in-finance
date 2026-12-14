@@ -147,7 +147,20 @@ CI checks the configuration (`amtool check-config`) and the routing
 (`monitoring/alertmanager/tests/routes.sh`), including that an alert with no
 severity still reaches a receiver.
 
-## Why outside the cluster
+## Prometheus storage
+
+Prometheus keeps **35 days** (`monitoring_retention_time`): the SLO and the
+error budget need 30, the alert review 14. A size cap,
+`monitoring_retention_size` (10 GB), guards the host disk; it must never be
+the limit that is reached first. If it is, Prometheus deletes its oldest
+data, the budget loses failures along with their counted hours, and it reads
+better than it is ([PRB-2026-12-14](../problems/PRB-2026-12-14-prometheus-size-retention.md)).
+
+| Alert | Meaning | Do |
+|---|---|---|
+| `PrometheusStorageNearSizeCap` | Over 80% of the cap for an hour; nothing lost yet | Check the rate: `rate(prometheus_tsdb_storage_blocks_bytes[1d])` and the series count (`/api/v1/status/tsdb`). A new scrape target with many series is the usual cause. Drop what is not used (`metric_relabel_configs`), or raise the cap in `ansible/roles/monitoring/defaults/main.yml` (the test asks for twice the need) and re-run playbook 13 |
+| `PrometheusDataDeletedBySize` | Oldest data deleted | As above, then: find the oldest retained time (`prometheus_tsdb_lowest_timestamp_seconds`); until 30 days after it, take the error budget state from the records, and say so in the error budget policy |
+
 
 An availability SLO cannot be measured from inside the system it measures:
 when the control plane fails, in-cluster Prometheus fails with it and cannot
