@@ -16,13 +16,26 @@ groups:
           summary: The most recent recovery drill failed.
           runbook: docs/runbooks/etcd-backup-restore.md
 
+      # Weekly drills only. The monthly drills (Vault restore, workload node
+      # loss) have their own 35-day alerts: with one 8-day limit for all, the
+      # monthly Vault drill raised a false ticket three weeks in four
+      # (2026-12-14, CHG-2026-12-14-drill-cadence).
       - alert: PlatformDrillOverdue
-        expr: platform_drill:age_seconds{drill!="workload_node_loss"} > 8 * 86400
+        expr: platform_drill:age_seconds{drill!~"workload_node_loss|vault_snapshot_restore"} > 8 * 86400
         labels:
           severity: ticket
         annotations:
           summary: No recovery drill has run in 8 days (weekly schedule); recovery evidence is stale.
           runbook: docs/runbooks/etcd-backup-restore.md
+
+      # Monthly by its runbook, run by hand (it prompts for unseal keys).
+      - alert: VaultRestoreDrillOverdue
+        expr: platform_drill:age_seconds{drill="vault_snapshot_restore"} > 35 * 86400
+        labels:
+          severity: ticket
+        annotations:
+          summary: The Vault restore drill has not run in 35 days (monthly schedule); Vault recovery evidence is stale.
+          runbook: docs/runbooks/vault-restore-drill.md
 
   # KPI 5: workload recovery <= 6 min after a worker is lost. The drill powers
   # off a worker, so it runs by hand monthly, not on a timer
