@@ -130,7 +130,8 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `EtcdBackupNodeStale` | ticket | Other nodes still back up |
 | `EtcdBackupCollectorStale` | ticket | Monitoring blind spot |
 | `PlatformDrillFailed` | ticket | Recovery evidence, not a live failure |
-| `PlatformDrillOverdue` | ticket | Recovery evidence is stale |
+| `PlatformDrillOverdue` | ticket | Recovery evidence is stale (weekly drills, 8 days) |
+| `VaultRestoreDrillOverdue` | ticket | Vault recovery evidence is stale (monthly drill, 35 days) |
 | `WorkloadRecoveryDrillFailed` | ticket | Recovery evidence, not a live failure |
 | `WorkloadRecoveryObjectiveMissed` | ticket | Recovery evidence, not a live failure |
 | `NodeLossAlertNotVerified` | ticket | A page may be broken, but nothing is failing now |
