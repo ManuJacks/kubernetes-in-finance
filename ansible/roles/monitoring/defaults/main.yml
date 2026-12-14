@@ -8,8 +8,15 @@ monitoring_repo_dir: "{{ playbook_dir }}/../../monitoring"
 monitoring_vault_ca_file: /usr/local/share/ca-certificates/kif-internal-root-ca.crt
 monitoring_kubeconfig: "{{ ansible_env.HOME }}/.kube/kubernetes-in-finance.conf"
 monitoring_backup_dir: /srv/k8s-etcd-backups
+# Time is the binding limit: the API SLO and the error budget need 30 days,
+# the fortnightly alert review 14. The size cap is only a guard for the disk.
+# Measured 2026-12-14: about 115 MB a day (blocks, WAL and head chunks), so
+# 35 days need about 4 GB. 1GB (2026-11-21 to 2026-12-14) held about 7 days
+# and silently deleted the SLO history (PRB-2026-12-14-prometheus-size-retention).
+# tests/test_prometheus_retention.py keeps the cap at least twice the measured
+# need (8 GB); 10GB is 10% of the host disk free on 2026-12-14 (98 GB).
 monitoring_retention_time: 35d
-monitoring_retention_size: 1GB
+monitoring_retention_size: 10GB
 
 # Images pinned by digest (newest release at least two weeks old when chosen).
 monitoring_images:
