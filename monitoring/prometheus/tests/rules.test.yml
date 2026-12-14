@@ -308,6 +308,40 @@ tests:
         alertname: PlatformDrillOverdue
         exp_alerts: []
 
+  # The monthly Vault drill: 2026-12-14 replayed. Last run 9 days ago is not
+  # overdue (it raised a false PlatformDrillOverdue before the fix); 36 days
+  # is. A weekly drill 9 days old still tickets as before.
+  - interval: 1h
+    input_series:
+      - series: 'platform_drill_last_run_timestamp_seconds{drill="vault_snapshot_restore", host="kif-vault-01"}'
+        values: '-777600x700'
+      - series: 'platform_drill_last_run_timestamp_seconds{drill="etcd_isolated_restore", host="tf-ha-control1"}'
+        values: '-777600x700'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: PlatformDrillOverdue
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              drill: etcd_isolated_restore
+              host: tf-ha-control1
+            exp_annotations:
+              summary: No recovery drill has run in 8 days (weekly schedule); recovery evidence is stale.
+              runbook: docs/runbooks/etcd-backup-restore.md
+      - eval_time: 25d
+        alertname: VaultRestoreDrillOverdue
+        exp_alerts: []
+      - eval_time: 27d
+        alertname: VaultRestoreDrillOverdue
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              drill: vault_snapshot_restore
+              host: kif-vault-01
+            exp_annotations:
+              summary: The Vault restore drill has not run in 35 days (monthly schedule); Vault recovery evidence is stale.
+              runbook: docs/runbooks/vault-restore-drill.md
+
   # Backup success: one node's last attempt failed (ticket), another node
   # stopped attempting (ticket after 2 h), a healthy node raises nothing.
   - interval: 1m
