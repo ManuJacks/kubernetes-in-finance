@@ -82,9 +82,9 @@ before 2026-12-31**.
 
 | # | Action | Type | Owner | Due | State |
 |---|---|---|---|---|---|
-| 1 | Size cap 10 GB: at least twice the measured need for 35 days, 10% of the host disk free. Time is the binding limit | Corrective | Platform Engineering | 2026-12-14 | Built (CHG-2026-12-14) |
-| 2 | Alerts `PrometheusStorageNearSizeCap` (80% for 1 hour) and `PrometheusDataDeletedBySize` (tickets) | Detective | Platform Engineering | 2026-12-14 | Built (CHG-2026-12-14) |
-| 3 | `tests/test_prometheus_retention.py`: retention time covers the SLO window; the size cap covers the retention time at twice the measured rate | Preventive | Platform Engineering | 2026-12-14 | Built (CHG-2026-12-14) |
+| 1 | Size cap 10 GB: at least twice the measured need for 35 days, 10% of the host disk free. Time is the binding limit | Corrective | Platform Engineering | 2026-12-14 | Done (CHG-2026-12-14, applied 2026-12-15) |
+| 2 | Alerts `PrometheusStorageNearSizeCap` (80% for 1 hour) and `PrometheusDataDeletedBySize` (tickets) | Detective | Platform Engineering | 2026-12-14 | Done (CHG-2026-12-14, applied 2026-12-15) |
+| 3 | `tests/test_prometheus_retention.py`: retention time covers the SLO window; the size cap covers the retention time at twice the measured rate | Preventive | Platform Engineering | 2026-12-14 | Done (CHG-2026-12-14, applied 2026-12-15) |
 | 4 | The error budget policy records the state from the records until the history is whole again (2027-01-07) | Corrective | Platform owner | 2026-12-14 | Done (policy entry 2026-12-14) |
 | 5 | The next alert review (due 2026-12-19) covers only the retained period from 2026-12-07; it says so | Corrective | Platform owner | 2026-12-19 | Open |
 | 6 | Re-measure the data rate at the 2026-12-19 alert review and after the ledger is deployed (new series); keep the test's figure current | Preventive | Platform Engineering | 2026-12-19 | Open |
