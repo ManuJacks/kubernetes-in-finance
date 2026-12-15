@@ -65,7 +65,7 @@ Vault smoke test move to `cgr.dev/chainguard/curl` (shell variant) by digest.
 
 | ID | Image | Until | Why accepted |
 |---|---|---|---|
-| SC-1 | `ghcr.io/manujacks/production-debug@sha256:188d56d5…` (v0.2.0) | 2026-12-14 | Signed by its tagged release, but **22 critical and 466 high fixed vulnerabilities** in its base image. It runs in `debug-system`, not in tenants. It is listed only so that the drill can show a signed release is admitted. Fix: rebuild production-debug on a patched base and release v0.2.1. The test fails after the date |
+| SC-1 | `ghcr.io/manujacks/production-debug@sha256:5550a00a…` (v0.5.2, the image Flux deploys in `debug-system`) | 2027-01-15 | Signed by its tagged release, but **22 critical and 480 high fixed vulnerabilities** (scan 2026-12-15): 18 high in the Debian base, 5 in Python packages, the rest in the bundled Go tools (k9s, kubectl-tree, curlie, helm, grpcurl, stern, kubectx, kubens, kubectl-neat, crictl, kubectl, etcdctl, etcdutl). It runs in `debug-system`, not in tenants; the drill dry-runs it as its signed release. Fix: production-debug v0.5.3 with current tool versions and base, rehearsed on its digest, deployed after the freeze, then this row is removed. The test fails after the date. Renewed 2026-12-15 by the platform owner (risk accepted; [CHG-2026-12-15](../changes/CHG-2026-12-15-sc1-running-image.md)). First granted 2026-11-30 for v0.2.0 (22 critical, 466 high) until 2026-12-14; that entry named v0.2.0 while v0.5.2 ran, so the running image was never scanned |
 
 ## Alternatives considered
 

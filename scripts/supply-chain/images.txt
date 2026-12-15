@@ -1,4 +1,5 @@
-# Images allowed in tenant namespaces and used by the platform's drills (ADR-012).
+# Images allowed in tenant namespaces, used by the platform's drills, or
+# deployed by Flux in platform namespaces (ADR-012).
 # One per line: <image@digest> <signer> <scan>
 #   signer: chainguard | manujacks-release (the identities in
 #           kubernetes/supply-chain/cluster-image-policies.yaml)
@@ -9,4 +10,4 @@
 cgr.dev/chainguard/nginx@sha256:d239032a6d1b60f24b60dc3366fcd4130e27b1a8f6c0c112c234b88db09755b9 chainguard required
 cgr.dev/chainguard/curl@sha256:7f5553fea6f568b1a08d2431ddb52daeaba0b457a40a8a27dda098fde8b81646 chainguard required
 cgr.dev/chainguard/busybox@sha256:d913e1aa85f68b3cefe65e44e4f3319ef078aed887f4301f49bf3c3ee999ecad chainguard required
-ghcr.io/manujacks/production-debug@sha256:188d56d5a8e3f1584fffaa0fca8b06af38218066ab1e415fb720c3412aff914f manujacks-release exempt-until=2026-12-14:SC-1
+ghcr.io/manujacks/production-debug@sha256:5550a00ae0676e96913a1abc4872588ac74e44915b8f6ba268cc40d0c0778d36 manujacks-release exempt-until=2027-01-15:SC-1
