@@ -115,3 +115,25 @@ def test_webhook_egress_is_by_name_only():
         assert rule.get("toEntities", ["kube-apiserver"]) == ["kube-apiserver"]
         for fqdn in rule.get("toFQDNs", []):
             assert "matchName" in fqdn, f"wildcard egress: {fqdn}"
+
+
+def test_images_flux_deploys_in_platform_namespaces_are_listed():
+    """The image a platform HelmRelease runs goes through the same CI gate.
+
+    SC-1 (2026-12-15): the list named production-debug v0.2.0 while v0.5.2
+    ran, so the running image had never been scanned.
+    """
+    allowed = {image for image, _, _ in listed()}
+    found = 0
+    for path in glob.glob(os.path.join(ROOT, "kubernetes", "**", "*.yaml"), recursive=True):
+        for doc in yaml.safe_load_all(read(path)):
+            if not doc or doc.get("kind") != "HelmRelease":
+                continue
+            image = doc.get("spec", {}).get("values", {}).get("image", {})
+            if not image.get("digest"):
+                continue
+            chart = doc["spec"].get("chartRef", doc["spec"].get("chart", {})).get("name", doc["metadata"]["name"])
+            repo = image.get("repository", f"ghcr.io/manujacks/{chart}")
+            assert f"{repo}@{image['digest']}" in allowed, (path, repo, image["digest"])
+            found += 1
+    assert found, "no HelmRelease with a pinned image digest found"

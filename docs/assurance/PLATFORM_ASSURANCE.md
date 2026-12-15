@@ -80,7 +80,7 @@ Rules:
 | Vault high availability | **Boundary** | [ADR-009](../decisions/ADR-009-vault-availability.md): one node, single point of failure accepted by the owner 2026-12-06 (memory for one Vault, one host, one operator) | A Vault restart or host loss stops new Vault logins until the operator unseals or restores. Not production ready in this respect |
 | Kubernetes API audit logging | **Proven** | [CHG-2026-11-27](../changes/CHG-2026-11-27-apiserver-audit.md) and [evidence](../security/evidence/2026-11-27-apiserver-audit.md): grant, revoke, allowed and denied reads attributed; re-applied in the DR | Logs stay on each control plane; no central collection |
 | Secrets kept out of Git | **Proven** | The [CI secret scan](../../.github/workflows/ci.yml) (gitleaks) runs on every push. On 2026-11-28 it flagged a key fingerprint, which was reviewed and allowed with a scoped [`.gitleaksignore`](../../.gitleaksignore) entry | — |
-| Software supply chain (image scanning, SBOM, signatures) | **Proven** | [ADR-012](../decisions/ADR-012-image-verification.md), [CHG-2026-11-30-image-verification](../changes/CHG-2026-11-30-image-verification.md): tenant images pinned by digest; CI verifies signatures and scans (negative test: tag, unsigned and vulnerable images all fail). **Enforced** since 2026-11-30 12:46Z: the drill rejects an unsigned image and a real signature from the wrong signer, in every tenant | Platform namespaces not verified. No SBOM check at admission. CI scans, but running images are not rescanned when new CVEs appear. production-debug v0.2.0 is vulnerable (SC-1) |
+| Software supply chain (image scanning, SBOM, signatures) | **Proven** | [ADR-012](../decisions/ADR-012-image-verification.md), [CHG-2026-11-30-image-verification](../changes/CHG-2026-11-30-image-verification.md): tenant images pinned by digest; CI verifies signatures and scans (negative test: tag, unsigned and vulnerable images all fail). **Enforced** since 2026-11-30 12:46Z: the drill rejects an unsigned image and a real signature from the wrong signer, in every tenant | Platform namespaces not verified. No SBOM check at admission. CI scans, but running images are not rescanned when new CVEs appear. production-debug v0.5.2 is vulnerable (SC-1, until 2027-01-15) |
 
 ### Observability
 
@@ -128,8 +128,9 @@ These come from the gaps above and fit the host's memory headroom:
    revert, but it is **deferred by the
    [error budget policy](../observability/error-budget-policy.md#decisions-made-under-this-policy)**
    until the budget is at least Low.
-2. Rebuild production-debug on a patched base before exemption SC-1 ends
-   (2026-12-14).
+2. Release production-debug v0.5.3 with current tool versions and base
+   before exemption SC-1 ends (renewed to 2027-01-15; the running v0.5.2 has
+   22 critical and 480 high fixed vulnerabilities, mostly in bundled tools).
 3. An alert when a Flux Kustomization stays not Ready (kube-state-metrics
    custom resource metrics, no extra controller).
 

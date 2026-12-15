@@ -20,7 +20,7 @@ set -euo pipefail
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/kubernetes-in-finance.conf}"
 NS=kif-image-drill
 CHAINGUARD="cgr.dev/chainguard/nginx@sha256:d239032a6d1b60f24b60dc3366fcd4130e27b1a8f6c0c112c234b88db09755b9"
-RELEASE="ghcr.io/manujacks/production-debug@sha256:188d56d5a8e3f1584fffaa0fca8b06af38218066ab1e415fb720c3412aff914f"
+RELEASE="ghcr.io/manujacks/production-debug@sha256:5550a00ae0676e96913a1abc4872588ac74e44915b8f6ba268cc40d0c0778d36"
 TAGGED="cgr.dev/chainguard/nginx:latest"
 UNSIGNED="docker.io/nginxinc/nginx-unprivileged:1.27-alpine"
 WRONG_SIGNER="ghcr.io/fluxcd/source-controller:v1.9.2"
