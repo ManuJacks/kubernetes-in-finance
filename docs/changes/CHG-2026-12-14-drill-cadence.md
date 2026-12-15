@@ -14,7 +14,7 @@ the change is applied.
 | Risk | **Low.** Prometheus restarts once (about 10 s). One alert narrowed, one added |
 | Error budget at approval | Prometheus reads **Healthy**, which is wrong ([PRB-2026-12-14](../problems/PRB-2026-12-14-prometheus-size-retention.md)); by the records **Exhausted** until at least 2026-12-31. Allowed under freeze exception 3: host monitoring, off the API path, undone by reverting |
 | Requested by | Platform owner, 2026-12-14 ("start on 1 and 2"); prepared by Claude |
-| Status | **Built and tested in CI. Not applied.** Owner step above |
+| Status | **Applied 2026-12-15 04:55Z** with CHG-2026-12-14-prometheus-retention's run (playbook 13, `failed=0`). D1 and D2 passed |
 
 ## Justification
 
@@ -45,3 +45,10 @@ A new drill is weekly unless it is excluded and given its own alert.
 ## Backout
 
 Revert and re-run playbook 13.
+
+## Results (2026-12-15)
+
+| # | Result |
+|---|---|
+| D1 | CI green on #74 |
+| D2 | All eight `recovery-drills` rules loaded `ok`. `PlatformDrillOverdue` inactive, and Alertmanager holds no drill alert (only `Watchdog`). `VaultRestoreDrillOverdue` inactive: the Vault drill is 9.4 days old, due by 2027-01-09. The etcd drill is 1.6 days old |
