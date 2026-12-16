@@ -1,0 +1,129 @@
+---
+# Monitoring coverage inventory (CHG-2026-12-16-monitoring-coverage).
+#
+# Every source of a metric that an alert or recording rule reads, and the
+# alert that notices when that source goes quiet. Both misses that followed
+# the 2026-12-05 detection work were coverage gaps, not bad alerts: Prometheus
+# deleted its own history with nothing watching (PRB-2026-12-14), and the
+# workload node-loss drill had never written a metric, so its overdue alert
+# could not fire (open since the 2026-11-22 alert review).
+#
+# tests/test_monitoring_coverage.py holds this file to the configuration:
+#   - every scrape job in prometheus.yml is a source here, and nothing else is
+#   - every script that writes a textfile metric (*.prom) is a source here
+#   - every metric a rule reads comes from a watched source
+#   - each watcher really watches its source:
+#       scrape job: its expression reads up{job="..."} == 0, or absent() of a
+#                   series with job="..." (the probe jobs)
+#       textfile:   its expression reads the heartbeat's age, time() - <metric>
+#                   (directly or through a recording rule), and absent() of the
+#                   heartbeat, so a file never written or deleted still fires
+#
+# A source may be unwatched only with a reason, and then no rule may read it.
+
+scrape_jobs:
+  - job: prometheus
+    provides: [prometheus_]
+    # Prometheus cannot report its own death. Watchdog always fires; the
+    # dead man's switch (healthchecks.io) notifies when its pings stop.
+    watched_by: [Watchdog]
+    external: true
+
+  - job: alertmanager
+    provides: [alertmanager_]
+    watched_by: [AlertmanagerDown]
+
+  # The host's node-exporter: host memory, disk and CPU, and the transport for
+  # every textfile source below.
+  - job: node
+    provides: [node_]
+    watched_by: [HostNodeExporterDown]
+
+  - job: cluster-nodes
+    provides: [node_]
+    watched_by: [ClusterNodeExporterDown]
+
+  - job: api-vip
+    provides: [probe_]
+    watched_by: [ApiAvailabilityProbeAbsent]
+
+  - job: vault
+    provides: [probe_]
+    watched_by: [VaultProbeAbsent]
+
+  - job: api-servers
+    provides: [probe_]
+    unwatched: >-
+      Diagnostic only, not part of the SLO; no rule reads it. Its probes go
+      through the same blackbox exporter as api-vip and vault, whose absence
+      alerts fire if that exporter stops.
+
+  - job: blackbox
+    provides: [blackbox_]
+    unwatched: >-
+      The exporter's own metrics; no rule reads them. Its failure removes every
+      probe result, which ApiAvailabilityProbeAbsent and VaultProbeAbsent report.
+
+  - job: kubernetes-cadvisor
+    provides: [container_, machine_]
+    watched_by: [KubernetesCadvisorDown]
+
+  - job: kube-state-metrics
+    provides: [kube_]
+    watched_by: [KubeStateMetricsDown]
+
+  - job: jenkins
+    provides: [jenkins_, default_jenkins_]
+    watched_by: [JenkinsMetricsDown]
+
+  # Discovered, not listed: between incidents the job has no targets, so its
+  # absence is normal and only up == 0 is a fault.
+  - job: production-debug-mcp
+    provides: [production_debug_]
+    watched_by: [ProductionDebugMetricsDown]
+    discovered: true
+
+# Written to node-exporter's textfile directory; scraped through job "node".
+textfiles:
+  - writer: monitoring/collectors/etcd-backup-metrics.sh
+    provides: [etcd_backup_]
+    heartbeat: etcd_backup_collector_last_run_timestamp_seconds
+    watched_by: [EtcdBackupCollectorStale]
+
+  - writer: monitoring/collectors/host-units-metrics.sh
+    provides: [kif_host_unit]
+    heartbeat: kif_host_units_last_run_timestamp_seconds
+    watched_by: [HostUnitStateUnknown]
+
+  - writer: monitoring/collectors/cert-expiry-metrics.py
+    provides: [kif_certificate_]
+    heartbeat: kif_certificate_check_success_timestamp_seconds
+    watched_by: [CertificateExpiryUnknown]
+
+  - writer: scripts/vault-backup.sh
+    provides: [vault_backup_]
+    heartbeat: vault_backup_last_run_timestamp_seconds
+    watched_by: [VaultBackupUnknown]
+
+  # Drills: one source per drill. Overdue is the staleness alert; absent()
+  # covers a drill that has never run or whose file was removed.
+  - writer: scripts/drills/etcd-restore-drill.sh
+    drill: etcd_isolated_restore
+    provides: [platform_drill_]
+    heartbeat: platform_drill_last_run_timestamp_seconds{drill="etcd_isolated_restore"}
+    watched_by: [PlatformDrillOverdue]
+
+  - writer: scripts/drills/vault-restore-drill.sh
+    drill: vault_snapshot_restore
+    provides: [platform_drill_]
+    heartbeat: platform_drill_last_run_timestamp_seconds{drill="vault_snapshot_restore"}
+    watched_by: [VaultRestoreDrillOverdue]
+
+  - writer: scripts/drills/workload-recovery-drill.sh
+    drill: workload_node_loss
+    provides: [platform_drill_]
+    heartbeat: platform_drill_last_run_timestamp_seconds{drill="workload_node_loss"}
+    watched_by: [WorkloadRecoveryDrillOverdue]
+
+# Series Prometheus makes itself, with no exporter behind them.
+synthetic: [up, scrape_duration_seconds, scrape_samples_scraped, ALERTS, ALERTS_FOR_STATE]

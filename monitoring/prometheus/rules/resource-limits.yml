@@ -117,6 +117,33 @@ groups:
           summary: "node-exporter on {{ $labels.instance }} is not being scraped; its memory alerts fall back to cAdvisor, which misses tmpfs."
           runbook: docs/monitoring/README.md
 
+      # The host's own node-exporter carries the host memory and disk alerts
+      # and every textfile metric (backups, drills, certificates, host units).
+      # Those textfile alerts would fire on absence only after their own
+      # windows, under other names (CHG-2026-12-16-monitoring-coverage).
+      - alert: HostNodeExporterDown
+        expr: up{job="node"} == 0
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: >-
+            The host's node-exporter is not being scraped; host memory and disk alerts
+            and every textfile metric (backups, drills, certificates) are blind.
+          runbook: docs/monitoring/README.md
+
+      # cAdvisor through the API server node proxy: container CPU, memory and
+      # disk for every node. If the API is down the burn-rate pages already
+      # fire; this catches the proxy path or the scrape identity failing alone.
+      - alert: KubernetesCadvisorDown
+        expr: up{job="kubernetes-cadvisor"} == 0
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "cAdvisor for {{ $labels.instance }} is not being scraped through the API server; container resource alerts for that node are blind."
+          runbook: docs/monitoring/README.md
+
   # Host memory capacity (docs/architecture/capacity-model.md). On a laptop-
   # class host the VMs and the desktop share RAM and swap, so the measure is
   # headroom: MemAvailable + SwapFree. INC-2026-12-01: the existing >95% page
