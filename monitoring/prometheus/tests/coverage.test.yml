@@ -27,7 +27,9 @@ tests:
         exp_alerts:
           - exp_labels: {severity: ticket, job: node, instance: "127.0.0.1:9100"}
             exp_annotations:
-              summary: The host's node-exporter is not being scraped; host memory and disk alerts and every textfile metric (backups, drills, certificates) are blind.
+              summary: >-
+                The host's node-exporter is not being scraped; host memory and disk alerts
+                and every textfile metric (backups, drills, certificates) are blind.
               runbook: docs/monitoring/README.md
       - eval_time: 11m
         alertname: KubernetesCadvisorDown

@@ -127,7 +127,9 @@ groups:
         labels:
           severity: ticket
         annotations:
-          summary: The host's node-exporter is not being scraped; host memory and disk alerts and every textfile metric (backups, drills, certificates) are blind.
+          summary: >-
+            The host's node-exporter is not being scraped; host memory and disk alerts
+            and every textfile metric (backups, drills, certificates) are blind.
           runbook: docs/monitoring/README.md
 
       # cAdvisor through the API server node proxy: container CPU, memory and
