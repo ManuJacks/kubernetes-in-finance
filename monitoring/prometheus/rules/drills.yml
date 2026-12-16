@@ -20,21 +20,33 @@ groups:
       # loss) have their own 35-day alerts: with one 8-day limit for all, the
       # monthly Vault drill raised a false ticket three weeks in four
       # (2026-12-14, CHG-2026-12-14-drill-cadence).
+      #
+      # Each overdue alert also fires when its drill has no metric at all:
+      # never run, or its textfile removed. Without absent() the workload
+      # drill, never run, could never be overdue (CHG-2026-12-16-monitoring-
+      # coverage). for: 1h keeps a Prometheus restart, before the first
+      # scrape, from raising a ticket.
       - alert: PlatformDrillOverdue
-        expr: platform_drill:age_seconds{drill!~"workload_node_loss|vault_snapshot_restore"} > 8 * 86400
+        expr: |
+          platform_drill:age_seconds{drill!~"workload_node_loss|vault_snapshot_restore"} > 8 * 86400
+          or absent(platform_drill_last_run_timestamp_seconds{drill="etcd_isolated_restore"})
+        for: 1h
         labels:
           severity: ticket
         annotations:
-          summary: No recovery drill has run in 8 days (weekly schedule); recovery evidence is stale.
+          summary: No recovery drill has run in 8 days (weekly schedule), or it has never recorded a run; recovery evidence is stale.
           runbook: docs/runbooks/etcd-backup-restore.md
 
       # Monthly by its runbook, run by hand (it prompts for unseal keys).
       - alert: VaultRestoreDrillOverdue
-        expr: platform_drill:age_seconds{drill="vault_snapshot_restore"} > 35 * 86400
+        expr: |
+          platform_drill:age_seconds{drill="vault_snapshot_restore"} > 35 * 86400
+          or absent(platform_drill_last_run_timestamp_seconds{drill="vault_snapshot_restore"})
+        for: 1h
         labels:
           severity: ticket
         annotations:
-          summary: The Vault restore drill has not run in 35 days (monthly schedule); Vault recovery evidence is stale.
+          summary: The Vault restore drill has not run in 35 days (monthly schedule), or it has never recorded a run; Vault recovery evidence is stale.
           runbook: docs/runbooks/vault-restore-drill.md
 
   # KPI 5: workload recovery <= 6 min after a worker is lost. The drill powers
@@ -68,9 +80,12 @@ groups:
           runbook: docs/runbooks/workload-recovery-drill.md
 
       - alert: WorkloadRecoveryDrillOverdue
-        expr: platform_drill:age_seconds{drill="workload_node_loss"} > 35 * 86400
+        expr: |
+          platform_drill:age_seconds{drill="workload_node_loss"} > 35 * 86400
+          or absent(platform_drill_last_run_timestamp_seconds{drill="workload_node_loss"})
+        for: 1h
         labels:
           severity: ticket
         annotations:
-          summary: No workload recovery drill in 35 days (monthly); KPI 5 evidence is stale.
+          summary: No workload recovery drill in 35 days (monthly), or it has never recorded a run; KPI 5 evidence is stale.
           runbook: docs/runbooks/workload-recovery-drill.md

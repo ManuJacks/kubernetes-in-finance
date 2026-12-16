@@ -130,12 +130,12 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `EtcdBackupNodeStale` | ticket | Other nodes still back up |
 | `EtcdBackupCollectorStale` | ticket | Monitoring blind spot |
 | `PlatformDrillFailed` | ticket | Recovery evidence, not a live failure |
-| `PlatformDrillOverdue` | ticket | Recovery evidence is stale (weekly drills, 8 days) |
-| `VaultRestoreDrillOverdue` | ticket | Vault recovery evidence is stale (monthly drill, 35 days) |
+| `PlatformDrillOverdue` | ticket | Recovery evidence is stale (weekly drills, 8 days), or the drill has never recorded a run |
+| `VaultRestoreDrillOverdue` | ticket | Vault recovery evidence is stale (monthly drill, 35 days), or the drill has never recorded a run |
 | `WorkloadRecoveryDrillFailed` | ticket | Recovery evidence, not a live failure |
 | `WorkloadRecoveryObjectiveMissed` | ticket | Recovery evidence, not a live failure |
 | `NodeLossAlertNotVerified` | ticket | A page may be broken, but nothing is failing now |
-| `WorkloadRecoveryDrillOverdue` | ticket | Recovery evidence is stale |
+| `WorkloadRecoveryDrillOverdue` | ticket | Recovery evidence is stale (monthly drill, 35 days), or the drill has never recorded a run |
 | `AlertmanagerDown` | ticket | Cannot page about itself; visible in Grafana. The external dead man's switch pages for it from outside |
 | `Watchdog` | heartbeat | Always firing; routed only to the dead man's switch: healthchecks.io ([CHG-2026-12-07-dead-mans-switch-healthchecks](../changes/CHG-2026-12-07-dead-mans-switch-healthchecks.md)) and the ntfy heartbeat topic of the GitHub backstop ([CHG-2026-12-05-dead-mans-switch](../changes/CHG-2026-12-05-dead-mans-switch.md)); never to a person |
 | `AlertNotificationsFailing` | ticket | Delivery degraded; visible in Grafana |
@@ -159,6 +159,8 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `NodeMemoryPressureWarning` | ticket | Headroom shrinking |
 | `NodeMemoryPressureCritical` | page | OOM evictions imminent |
 | `ClusterNodeExporterDown` | ticket | Monitoring blind spot: that node's memory alerts fall back to cAdvisor, which misses tmpfs |
+| `HostNodeExporterDown` | ticket | Monitoring blind spot: host memory and disk alerts and every textfile metric. Nothing is failing yet ([coverage inventory](../../monitoring/prometheus/coverage.yml)) |
+| `KubernetesCadvisorDown` | ticket | Monitoring blind spot: container resource alerts for that node. An API outage pages on its own |
 | `HostMemoryHeadroomLow` | ticket | The host's memory reserve is spent; nothing fails yet ([capacity model](../architecture/capacity-model.md)) |
 | `HostMemoryExhaustionPredicted` | page | Host memory and swap run out within the hour; the VMs are the next to go (INC-2026-12-01) |
 | `NodeCpuHighUtilizationWarning` | ticket | Headroom shrinking |

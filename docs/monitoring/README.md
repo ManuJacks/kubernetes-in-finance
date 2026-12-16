@@ -171,6 +171,29 @@ Today the workers also lack capacity (950 MiB each, 173–460 MiB free on
 2026-11-21) and the cluster has no StorageClass, so in-cluster Prometheus
 data would not persist.
 
+## Coverage inventory
+
+[`monitoring/prometheus/coverage.yml`](../../monitoring/prometheus/coverage.yml)
+lists every source of a metric the rules read (each scrape job and each
+script that writes a textfile metric) and the alert that fires when that
+source goes quiet. `tests/test_monitoring_coverage.py` fails when:
+
+- a scrape job or textfile writer is added without an inventory entry;
+- a rule reads a metric family that no watched source provides;
+- a scrape job's watcher does not read `up{job="..."} == 0`, or `absent()`
+  of a series of that job;
+- a textfile watcher does not read both the heartbeat's age and `absent()`
+  of the heartbeat. Age alone never fires for a file that was never
+  written: the workload node-loss drill had never run, and its overdue alert
+  could not fire (found 2026-12-16).
+
+A source may be left unwatched only with a written reason, and then no rule
+may read it (today `api-servers` and `blackbox`). Prometheus itself is
+watched from outside: `Watchdog` and the dead man's switch.
+
+The inventory checks *what* is watched. Whether each watcher fires is
+tested by promtool (`tests/coverage.test.yml` and the other rule tests).
+
 ## Migration path into the cluster
 
 The configuration in `monitoring/` (scrape config, rules, rule tests,
