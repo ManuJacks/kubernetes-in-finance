@@ -1,0 +1,94 @@
+---
+# Watchers added by the coverage inventory (CHG-2026-12-16-monitoring-coverage,
+# monitoring/prometheus/coverage.yml).
+rule_files:
+  - ../rules/resource-limits.yml
+  - ../rules/drills.yml
+
+evaluation_interval: 30s
+
+tests:
+  # The host's node-exporter stops: a ticket after 5 minutes, not before.
+  # cAdvisor for one node stops answering through the API: a ticket after 10.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="node", instance="127.0.0.1:9100"}'
+        values: '1x4 0x40'
+      - series: 'up{job="kubernetes-cadvisor", instance="tf-ha-worker2", node="tf-ha-worker2", endpoint="cadvisor"}'
+        values: '1x4 0x40'
+      - series: 'up{job="kubernetes-cadvisor", instance="tf-ha-worker1", node="tf-ha-worker1", endpoint="cadvisor"}'
+        values: '1x44'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: HostNodeExporterDown
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: HostNodeExporterDown
+        exp_alerts:
+          - exp_labels: {severity: ticket, job: node, instance: "127.0.0.1:9100"}
+            exp_annotations:
+              summary: The host's node-exporter is not being scraped; host memory and disk alerts and every textfile metric (backups, drills, certificates) are blind.
+              runbook: docs/monitoring/README.md
+      - eval_time: 11m
+        alertname: KubernetesCadvisorDown
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: KubernetesCadvisorDown
+        exp_alerts:
+          - exp_labels: {severity: ticket, job: kubernetes-cadvisor, instance: tf-ha-worker2, node: tf-ha-worker2, endpoint: cadvisor}
+            exp_annotations:
+              summary: "cAdvisor for tf-ha-worker2 is not being scraped through the API server; container resource alerts for that node are blind."
+              runbook: docs/monitoring/README.md
+
+  # No drill has ever recorded a run (the workload node-loss drill on
+  # 2026-12-16): each overdue alert fires on absence, after its hour, so a
+  # Prometheus restart before the first scrape raises nothing.
+  - interval: 5m
+    input_series:
+      - series: 'up{job="node"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: WorkloadRecoveryDrillOverdue
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: WorkloadRecoveryDrillOverdue
+        exp_alerts:
+          - exp_labels: {severity: ticket, drill: workload_node_loss}
+            exp_annotations:
+              summary: No workload recovery drill in 35 days (monthly), or it has never recorded a run; KPI 5 evidence is stale.
+              runbook: docs/runbooks/workload-recovery-drill.md
+      - eval_time: 90m
+        alertname: VaultRestoreDrillOverdue
+        exp_alerts:
+          - exp_labels: {severity: ticket, drill: vault_snapshot_restore}
+            exp_annotations:
+              summary: The Vault restore drill has not run in 35 days (monthly schedule), or it has never recorded a run; Vault recovery evidence is stale.
+              runbook: docs/runbooks/vault-restore-drill.md
+      - eval_time: 90m
+        alertname: PlatformDrillOverdue
+        exp_alerts:
+          - exp_labels: {severity: ticket, drill: etcd_isolated_restore}
+            exp_annotations:
+              summary: No recovery drill has run in 8 days (weekly schedule), or it has never recorded a run; recovery evidence is stale.
+              runbook: docs/runbooks/etcd-backup-restore.md
+
+  # All three drills recorded recently: nothing fires, including absence.
+  - interval: 5m
+    input_series:
+      - series: 'platform_drill_last_run_timestamp_seconds{drill="etcd_isolated_restore", host="tf-ha-control1"}'
+        values: '-86400x30'
+      - series: 'platform_drill_last_run_timestamp_seconds{drill="vault_snapshot_restore", host="kif-vault-01"}'
+        values: '-86400x30'
+      - series: 'platform_drill_last_run_timestamp_seconds{drill="workload_node_loss", host="tf-ha-worker2"}'
+        values: '-86400x30'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: PlatformDrillOverdue
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: VaultRestoreDrillOverdue
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: WorkloadRecoveryDrillOverdue
+        exp_alerts: []
