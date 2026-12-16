@@ -14,7 +14,7 @@ the change is applied.
 | Risk | **Low.** Prometheus restarts once (about 10 s). One ticket is expected about an hour later (`WorkloadRecoveryDrillOverdue`, below); it is true |
 | Error budget at approval | Prometheus reads **Healthy**, which is wrong ([PRB-2026-12-14](../problems/PRB-2026-12-14-prometheus-size-retention.md)); by the records **Exhausted** until at least 2026-12-31. Allowed under freeze exception 3: host monitoring, off the API path, undone by reverting |
 | Requested by | Platform owner, 2026-12-16 ("Let's build the coverage inventory test now"), after the second skills assessment; prepared by Claude |
-| Status | **Built and tested.** Not applied: owner step below |
+| Status | **Applied 2026-12-16 15:12Z** (playbook 13, `failed=0`). C1 to C4 passed; the expected ticket fired |
 
 ## Justification
 
@@ -87,7 +87,7 @@ Revert and re-run playbook 13.
 
 | # | Result |
 |---|---|
-| C1 | 304 pytest passed; promtool: all 7 files SUCCESS |
+| C1 | 304 pytest passed; promtool: all 7 files SUCCESS. CI green on #77 after two yamllint line-length fixes |
 | C2 | Each mutation: 1 failed, 26 passed |
 | C3 | As expected (above) |
-| C4 | Pending playbook 13 |
+| C4 | Playbook 13 `ok=41 changed=2 failed=0`; Prometheus restarted at about 15:11Z. All five rules `ok`; `HostNodeExporterDown`, `KubernetesCadvisorDown`, `PlatformDrillOverdue` and `VaultRestoreDrillOverdue` inactive; no target down. `WorkloadRecoveryDrillOverdue{drill="workload_node_loss"}` pending at 15:12:51Z, firing at 16:12:51Z, in Alertmanager at 16:12:53Z, routed to `ntfy-ticket`; `alertmanager_notifications_failed_total` unchanged (0). Alertmanager's counters are per integration, not per receiver, so delivery of this ticket to the phone is the owner's to confirm |
