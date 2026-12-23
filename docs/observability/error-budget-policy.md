@@ -257,3 +257,16 @@ Decisions:
    direction, so the post-freeze changes
    ([local-path storage](../changes/CHG-2026-12-08-local-path-storage.md)
    first) may start once it reads Low or Healthy on 2026-12-31 or later.
+
+### 2026-12-23: the first KPI 5 drill, during the freeze
+
+| | |
+|---|---|
+| State | **Exhausted**, by the records (2026-12-14 decision 1). Prometheus reads about +83 minutes, which is not valid |
+| Decision | The platform owner ran the workload recovery drill now ("run the KPI 5 drill now"), after the [alert review of 2026-12-23](../monitoring/alert-reviews/2026-12-23.md) (Finding 4) left the choice to them |
+| Why it is not deferred | The 2026-11-30 decision 4 deferred "any planned DR or game day". This drill powers off **one worker**; the API stays up. Its ticket had fired every awake hour since 2026-12-16 for evidence that has never existed |
+| Budget spent | **None.** 61 of 61 API probes succeeded from 19:18 to 19:28Z |
+| Result | Recovery in 351 s against the 360 s target ([results](../runbooks/workload-recovery-drill.md#results)) |
+
+The deferral of DR rehearsals and game days that take the **API** down
+still holds until the budget is at least Low.

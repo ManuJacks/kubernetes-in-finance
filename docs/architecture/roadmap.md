@@ -100,7 +100,7 @@ the existing deployment first.
 
 ### 7. Resilience and disaster recovery
 
-- [x] Define workload recovery objectives (RTO and RPO) (workload recovery ≤ 6 min, [KPI 5](../monitoring/README.md#recovery-kpis); its first drill has not run yet).
+- [x] Define workload recovery objectives (RTO and RPO) (workload recovery ≤ 6 min, [KPI 5](../monitoring/README.md#recovery-kpis); first drill 2026-12-23: 351 s, met with 9 s to spare; one run, not yet a trend).
 - [x] Back up etcd and document backup protection.
 - [ ] Back up required application and platform state (etcd hourly; Vault every 6 hours since 2026-12-07; no tenant data yet, as no tenant has storage).
 - [x] Demonstrate restoration from backup.
