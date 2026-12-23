@@ -165,7 +165,8 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `HostMemoryExhaustionPredicted` | page | Host memory and swap run out within the hour; the VMs are the next to go (INC-2026-12-01) |
 | `NodeCpuHighUtilizationWarning` | ticket | Headroom shrinking |
 | `NodeCpuSaturatedCritical` | page | Control-plane starvation risk |
-| `NodeDiskSpaceFillingFast` | ticket | Headroom shrinking |
+| `NodeDiskSpaceLow` | ticket | Headroom shrinking (under 20% free) |
+| `NodeDiskSpaceFullWithin24h` | ticket | Full within a day at the current rate; a day to find the cause ([CHG-2026-12-23](../changes/CHG-2026-12-23-disk-alerts-wake-grace.md)) |
 | `NodeDiskSpaceCritical` | page | Disk exhaustion imminent; etcd and kubelet stop |
 | `VaultSealed` | page | Every workload login and secret read fails until a human unseals |
 | `VaultUnavailable` | page | Same impact as sealed; the cause differs |

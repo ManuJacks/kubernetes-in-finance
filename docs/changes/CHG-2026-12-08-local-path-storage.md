@@ -44,8 +44,9 @@ install it sooner.
 
 - **No size limit on disk.** local-path is a `hostPath` directory, so the
   requested size is not enforced: a workload can fill the worker's root disk
-  (19 GiB; 5.7 and 6.3 GiB free on 2026-12-08). `NodeDiskSpaceFillingFast`
-  (ticket) and `NodeDiskSpaceCritical` (page) already watch it. The quota
+  (19 GiB; 5.7 and 6.3 GiB free on 2026-12-08). `NodeDiskSpaceLow` and
+  `NodeDiskSpaceFullWithin24h` (tickets, renamed and added by
+  CHG-2026-12-23-disk-alerts-wake-grace) and `NodeDiskSpaceCritical` (page) already watch it. The quota
   limits what is *requested*, not what is used.
 - **A volume lives on one worker.** A pod whose node is lost cannot start
   elsewhere, and `08-replace-worker.yml` deletes that worker's volumes. ADR-013
