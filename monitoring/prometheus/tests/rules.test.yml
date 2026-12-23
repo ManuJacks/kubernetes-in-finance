@@ -867,7 +867,7 @@ tests:
             value: 0.6149999999999999
 
   # Node resources: CPU at 90% (warning) and 97% (warning and critical),
-  # memory at 97% (critical), root disk 85% full (filling).
+  # memory at 97% (critical), root disk 85% full (low).
   - interval: 1m
     input_series:
       - series: 'node_cpu_seconds_total{instance="n1", cpu="0", mode="idle"}'
@@ -882,6 +882,9 @@ tests:
         values: '150000000x30'
       - series: 'node_filesystem_size_bytes{mountpoint="/", instance="n4"}'
         values: '1000000000x30'
+      # Prometheus awake throughout, so the CPU wake grace has passed.
+      - series: 'up{job="prometheus", instance="localhost:9090"}'
+        values: '1x30'
     alert_rule_test:
       - eval_time: 25m
         alertname: NodeCpuHighUtilizationWarning
@@ -909,12 +912,79 @@ tests:
               summary: "Node n3 memory usage is above 95%; risk of OOM eviction."
               runbook: docs/monitoring/README.md
       - eval_time: 25m
-        alertname: NodeDiskSpaceFillingFast
+        alertname: NodeDiskSpaceLow
         exp_alerts:
           - exp_labels: {severity: ticket, instance: n4, mountpoint: /}
             exp_annotations:
               summary: "Root filesystem on n4 has less than 20% free space remaining."
               runbook: docs/monitoring/README.md
+
+  # CPU wake grace: 2026-12-17 04:04, worker2 at 100% CPU for 6 minutes
+  # right after a host resume. Prometheus has a 60-minute gap (asleep), then
+  # wakes at 70m. No page during the grace; a node still saturated after it
+  # pages (w3).
+  - interval: 30s
+    input_series:
+      - series: 'up{job="prometheus", instance="localhost:9090"}'
+        values: '1x19 _x120 1x60'
+      - series: 'node_cpu_seconds_total{instance="w2", cpu="0", mode="idle"}'
+        values: '0+15x19 _x120 285+0x12 285+30x48'
+      - series: 'node_cpu_seconds_total{instance="w3", cpu="0", mode="idle"}'
+        values: '0+15x19 _x120 285+0x60'
+    alert_rule_test:
+      - eval_time: 78m
+        alertname: NodeCpuSaturatedCritical
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: NodeCpuSaturatedCritical
+        exp_alerts:
+          - exp_labels: {severity: page, instance: w3}
+            exp_annotations:
+              summary: "Node w3 CPU utilization is above 95%; control-plane or workload starvation risk."
+              runbook: docs/monitoring/README.md
+
+  # Disk rate: 2026-12-18, 95 GiB free of 457 GiB falling about 12 GiB an
+  # hour (0.2 GB a minute) on h1. h2 loses 1 GB a day, as before 12-18; h3
+  # falls as fast as h1 but is more than half free. Only h1 fires.
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{mountpoint="/", instance="h1"}'
+        values: '102000000000-200000000x300'
+      - series: 'node_filesystem_size_bytes{mountpoint="/", instance="h1"}'
+        values: '491000000000x300'
+      - series: 'node_filesystem_avail_bytes{mountpoint="/", instance="h2"}'
+        values: '102000000000-700000x300'
+      - series: 'node_filesystem_size_bytes{mountpoint="/", instance="h2"}'
+        values: '491000000000x300'
+      - series: 'node_filesystem_avail_bytes{mountpoint="/", instance="h3"}'
+        values: '400000000000-200000000x300'
+      - series: 'node_filesystem_size_bytes{mountpoint="/", instance="h3"}'
+        values: '491000000000x300'
+    alert_rule_test:
+      # 180 samples from 179m, then 30 minutes' for.
+      - eval_time: 3h
+        alertname: NodeDiskSpaceFullWithin24h
+        exp_alerts: []
+      - eval_time: 220m
+        alertname: NodeDiskSpaceFullWithin24h
+        exp_alerts:
+          - exp_labels: {severity: ticket, instance: h1, mountpoint: /}
+            exp_annotations:
+              summary: "Root filesystem on h1 will be full within 24 hours at the last 6 hours' rate."
+              runbook: docs/monitoring/README.md
+
+  # Disk rate after a wake: the same fall as h1, but only 60 samples since
+  # the gap. No extrapolation from so little data.
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{mountpoint="/", instance="h4"}'
+        values: '_x200 102000000000-200000000x60'
+      - series: 'node_filesystem_size_bytes{mountpoint="/", instance="h4"}'
+        values: '_x200 491000000000x60'
+    alert_rule_test:
+      - eval_time: 260m
+        alertname: NodeDiskSpaceFullWithin24h
+        exp_alerts: []
 
   # The monthly workload recovery drill is overdue after 35 days. Last runs are
   # dated in the past (36 d and 34 d ago) to avoid simulating a month.
@@ -925,7 +995,11 @@ tests:
       - series: 'platform_drill_last_run_timestamp_seconds{drill="workload_node_loss", host="w1"}'
         values: '-2937600x70'
     alert_rule_test:
-      - eval_time: 1h
+      # 61m, not 1h: the alert reads platform_drill:age_seconds, recorded in
+      # another rule group. promtool evaluates groups concurrently, so the
+      # alert can go active one evaluation late and still be pending at
+      # exactly its 1h `for` (seen 2 runs in 3 on 2026-12-23).
+      - eval_time: 61m
         alertname: WorkloadRecoveryDrillOverdue
         exp_alerts:
           - exp_labels:
