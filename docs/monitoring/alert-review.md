@@ -65,3 +65,4 @@ attention. The policy being enforced is
 |---|---|---|---|---|
 | [2026-11-22](alert-reviews/2026-11-22.md) | 3 days (baseline) | 2 | 0 | Burn-rate data guard; workload findings |
 | [2026-12-05](alert-reviews/2026-12-05.md) | 14 days | 42 episodes, 7 alerts | 7 of 7 (4 acted on) | `EtcdBackupRPOUnknown`; INC-2026-11-25; earlyoom as code; owner actions: unseal Vault, host memory budget |
+| [2026-12-23](alert-reviews/2026-12-23.md) | 18 days (16 with data); 4 days late | 8 episodes, 2 alerts | 1 of 2 (1 acted on, after 4 days) | Host disk cleanup (Docker build cache, Timeshift copying containerd); 6 changes proposed, not made; owner decisions: KPI 5 drill, Vault V4 date, webhook replicas |
