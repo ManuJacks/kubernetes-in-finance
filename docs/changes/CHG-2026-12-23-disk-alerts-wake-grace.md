@@ -14,7 +14,7 @@ the change is applied.
 | Risk | **Low.** Prometheus restarts once (about 10 s). The CPU page can now fire up to 10 minutes later after a wake. A ticket already firing under the old name resolves and fires again under the new one |
 | Error budget at approval | Prometheus reads **Healthy**, which is wrong ([PRB-2026-12-14](../problems/PRB-2026-12-14-prometheus-size-retention.md)); by the records **Exhausted** until at least 2026-12-31. Allowed under freeze exception 3: host monitoring, off the API path, undone by reverting |
 | Requested by | Platform owner, 2026-12-23 ("make the disk alert and wake grace changes"), after the alert review; prepared by Claude |
-| Status | **Built and tested in CI. Not applied.** Owner step below |
+| Status | **Applied 2026-12-23 19:15Z** (playbook 13, `changed=2 failed=0`). W1 to W3 passed; **W4 open** (the next host resume) |
 
 ## Justification
 
@@ -102,12 +102,30 @@ disk that is not.
 
 ## Implementation (owner)
 
-After the merge:
+After the merge, from a checkout pulled past it (W3, below):
 
 ```bash
+git pull --ff-only
 ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook ansible/playbooks/13-monitoring.yml
 ```
 
 ## Backout
 
 Revert and re-run playbook 13.
+
+## Results (2026-12-23)
+
+| # | Result |
+|---|---|
+| W1 | CI green on #80 (8 of 8 checks) |
+| W2 | 303 passed, 1 skipped |
+| W3 | The first run of playbook 13 reported `changed=0`: it ran from a checkout not yet pulled past #80, so it deployed the old rules. Pulled, then run again at 19:15Z: `ok=41 changed=2 failed=0`. At 19:16Z all four rules `ok` and inactive: `NodeCpuSaturatedCritical` (with the grace), `NodeDiskSpaceLow`, `NodeDiskSpaceFullWithin24h`, `NodeDiskSpaceCritical`. `NodeDiskSpaceFillingFast` is gone |
+| W4 | **Open.** Checked after the next resume |
+
+**Lesson from W3.** `changed=0` from a playbook that should deploy a change
+means it did not. The play applies whatever the working copy holds, so the
+owner step is now: pull `development` (synced with `main`) first.
+
+Also in the results pull request: the Grafana KPI panel said the API SLO was
+99.9%; it is 99% of awake time (the [policy](../observability/error-budget-policy.md)
+and the monitoring README always said so). Corrected.
