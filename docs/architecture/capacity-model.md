@@ -78,7 +78,8 @@ the alerts below say when it stops absorbing.
 ## Disk
 
 Each worker has 20 GiB. On 2026-12-05 worker2 reached 82% from old
-production-debug images, and `NodeDiskSpaceFillingFast` raised a ticket
+production-debug images, and `NodeDiskSpaceFillingFast` (since 2026-12-23
+`NodeDiskSpaceLow`) raised a ticket
 (cleared by removing unused images). The kubelet's image garbage collection
 starts at 85%, so the ticket at 80% comes first.
 
