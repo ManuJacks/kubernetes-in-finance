@@ -3,6 +3,8 @@
 import json
 import os
 import re
+import stat
+import subprocess
 
 import yaml
 
@@ -84,6 +86,43 @@ def test_alertmanager_webhook_urls_are_not_in_the_repository():
             assert "url" not in hook, receiver["name"]
             assert hook["url_file"].startswith("/etc/alertmanager/secrets/")
     assert "ntfy.sh/" not in read(MON, "alertmanager", "alertmanager.yml")
+
+
+def ticket_topic_task():
+    tasks = yaml.safe_load(read(ROLE, "tasks", "main.yml"))
+    return next(t for t in tasks if t["name"].startswith("Install the ntfy ticket topic"))
+
+
+def test_tickets_have_their_own_ntfy_topic(tmp_path):
+    """Run the task's own script: pages and tickets never share a topic, a
+    second run changes nothing, and the topic is never printed."""
+    secrets = tmp_path / "secrets"
+    secrets.mkdir()
+    page_url = "https://ntfy.example.invalid/kif-pagetopic?template=alertmanager&priority=urgent"
+    (secrets / "ntfy-page-url").write_text(page_url)
+    # As on a host deployed before the split: tickets on the page topic.
+    (secrets / "ntfy-ticket-url").write_text("https://ntfy.example.invalid/kif-pagetopic?priority=default")
+    script = ticket_topic_task()["ansible.builtin.shell"]
+    script = script.replace("{{ monitoring_home }}", str(tmp_path))
+    script = script.replace("{{ monitoring_ntfy_server }}", "https://ntfy.example.invalid")
+    assert "{{" not in script
+
+    def run():
+        return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True)
+
+    first = run()
+    topic = (secrets / "ntfy-ticket-topic").read_text().strip()
+    url = (secrets / "ntfy-ticket-url").read_text()
+    assert re.fullmatch(r"[0-9a-f]{32}", topic)
+    assert url == f"https://ntfy.example.invalid/kif-ticket-{topic}?template=alertmanager&priority=default&tags=ticket\n"
+    assert (secrets / "ntfy-page-url").read_text() == page_url
+    assert stat.S_IMODE((secrets / "ntfy-ticket-topic").stat().st_mode) == 0o600
+    assert stat.S_IMODE((secrets / "ntfy-ticket-url").stat().st_mode) == 0o644
+    second = run()
+    assert (first.stdout, second.stdout) == ("changed\n", "unchanged\n")
+    assert (secrets / "ntfy-ticket-url").read_text() == url
+    assert topic not in first.stdout + first.stderr + second.stdout + second.stderr
+    assert sorted(p.name for p in secrets.iterdir()) == ["ntfy-page-url", "ntfy-ticket-topic", "ntfy-ticket-url"]
 
 
 def test_every_alert_has_a_routable_severity():

@@ -121,22 +121,29 @@ timed; the 2026-11-29 DR timed it (KPI 7).
 
 ## Alert delivery (ntfy)
 
-Alertmanager routes `severity=page` alerts to ntfy at **urgent** priority
-(repeats every 4 h) and `severity=ticket` alerts at **default** priority
-(repeats daily). ntfy formats the payload with its built-in `alertmanager`
+Alertmanager routes `severity=page` alerts to the ntfy **page topic** at
+**urgent** priority (repeats every 4 h) and `severity=ticket` alerts to a
+separate **ticket topic** at **default** priority (repeats daily), so a page
+does not arrive among tickets
+([CHG-2026-12-28](../changes/CHG-2026-12-28-ticket-ntfy-topic.md)). The
+external dead man's switch also uses the page topic. ntfy formats the payload with its built-in `alertmanager`
 template. Two inhibit rules prevent duplicate pages.
 
-The topic is generated on first deploy and stored outside the repository in
-`~/.local/share/kubernetes-in-finance/monitoring/secrets/ntfy-topic`. The
+Both topics are generated on first deploy and stored outside the repository in
+`~/.local/share/kubernetes-in-finance/monitoring/secrets/` (`ntfy-topic` for
+pages, `ntfy-ticket-topic` for tickets). The
 Alertmanager configuration only references files (`url_file`), and a test
 fails if a webhook URL is ever committed.
 
-To receive alerts on a phone, install the ntfy app and subscribe to
-`kif-<contents of the ntfy-topic file>` on `ntfy.sh`. Do not paste the topic
-anywhere public: it is the credential.
+To receive alerts on a phone, install the ntfy app and subscribe on `ntfy.sh`
+to `kif-<contents of ntfy-topic>` (pages) and
+`kif-ticket-<contents of ntfy-ticket-topic>` (tickets). Name them and give
+them different notification settings. Do not paste a topic anywhere public: it
+is the credential.
 
 Verify delivery end to end (injects a synthetic alert into Alertmanager and
-confirms ntfy received it; it resolves after 2 minutes):
+confirms ntfy received it on the right topic only; it resolves after 2
+minutes):
 
 ```bash
 scripts/alerting/verify-delivery.sh page

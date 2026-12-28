@@ -8,7 +8,9 @@
 The platform has 63 alerts (15 pages, 47 tickets and the `Watchdog` heartbeat; count on 2026-12-07 after [CHG-2026-12-07-overdue-detection-actions](../changes/CHG-2026-12-07-overdue-detection-actions.md), inventory below; 41 on 2026-11-30) across the API SLO, etcd backups, recovery drills,
 the alerting pipeline, node resources and (since kube-state-metrics) workload
 state. They reach one person through ntfy: `page` at urgent priority,
-repeating every 4 hours; `ticket` at default priority, repeating daily.
+repeating every 4 hours; `ticket` at default priority, repeating daily, on
+its own topic since
+[CHG-2026-12-28](../changes/CHG-2026-12-28-ticket-ntfy-topic.md).
 
 Without a written policy, severity drifts towards "everything pages", and
 pages that are not actionable teach the on-call person to ignore them. The
