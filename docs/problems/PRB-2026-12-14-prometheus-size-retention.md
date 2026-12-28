@@ -86,8 +86,8 @@ before 2026-12-31**.
 | 2 | Alerts `PrometheusStorageNearSizeCap` (80% for 1 hour) and `PrometheusDataDeletedBySize` (tickets) | Detective | Platform Engineering | 2026-12-14 | Done (CHG-2026-12-14, applied 2026-12-15) |
 | 3 | `tests/test_prometheus_retention.py`: retention time covers the SLO window; the size cap covers the retention time at twice the measured rate | Preventive | Platform Engineering | 2026-12-14 | Done (CHG-2026-12-14, applied 2026-12-15) |
 | 4 | The error budget policy records the state from the records until the history is whole again (2027-01-07) | Corrective | Platform owner | 2026-12-14 | Done (policy entry 2026-12-14) |
-| 5 | The next alert review (due 2026-12-19) covers only the retained period from 2026-12-07; it says so | Corrective | Platform owner | 2026-12-19 | Open |
-| 6 | Re-measure the data rate at the 2026-12-19 alert review and after the ledger is deployed (new series); keep the test's figure current | Preventive | Platform Engineering | 2026-12-19 | Open |
+| 5 | The next alert review (due 2026-12-19) covers only the retained period from 2026-12-07; it says so | Corrective | Platform owner | 2026-12-19 | Done ([review of 2026-12-23](../monitoring/alert-reviews/2026-12-23.md), 4 days late) |
+| 6 | Re-measure the data rate at the 2026-12-19 alert review and after the ledger is deployed (new series); keep the test's figure current | Preventive | Platform Engineering | 2026-12-19 | Half: measured 2026-12-28, 1.41 GB (blocks and WAL) over 21.2 calendar days, about 67 MB a day, sleep included. Below the test's 115 MB, which stays as the safer figure. Open: again after the ledger is deployed |
 
 Not proposed: recomputing the lost budget from the records into
 Prometheus. The records already carry the figures, and back-filling a

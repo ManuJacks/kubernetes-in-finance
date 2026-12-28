@@ -14,7 +14,7 @@ the change is applied.
 | Risk | **Low.** Alertmanager and Prometheus restart once (about 10 s). Nothing on the cluster's or the API's path changes. A new vendor holds a read-write API key for a project that contains only this check, and the alert topic URL (see Security) |
 | Error budget at approval | **Exhausted**, −96.5 min (2026-12-07 02:25Z). Allowed under freeze exception 3: host monitoring, off the API path; undone in one step (pause the check, then revert) |
 | Requested by | Platform owner, 2026-12-07 ("go with option b"); prepared by Claude |
-| Status | **Built and tested in CI. Not applied.** Owner steps below |
+| Status | **Applied 2026-12-07** by the owner. H1, H3 and H4 passed. **H5 failed: the check is not paused before sleep** (Results). H2 not recorded |
 
 ## Justification
 
@@ -145,6 +145,34 @@ Within about 16 minutes the check turns green ("up").
 | H4 | `docker stop kif-monitoring-alertmanager-1`, wait | The phone is paged by healthchecks.io within about 36 minutes of the last ping, and email arrives. `docker start` it: a "back up" notification |
 | H5 | A real suspend across at least one hour, and wake | The journal shows `suspend -> healthchecks pause: ok`; the check shows paused overnight and up after waking; **no page** |
 | H6 | A real power-off without shutdown is not tested on purpose; H4 covers the same silence | |
+
+## Results (recorded 2026-12-28)
+
+| # | Result |
+|---|---|
+| H1 | CI green on #60 |
+| H2 | **Not recorded.** Needs the check's log in healthchecks.io (owner) |
+| H3 | **Pass**, 12-07; and again on every wake since |
+| H4 | **Pass**, 12-07. Alertmanager stopped 18:10:45Z; the check went down and paged at 18:41:57Z, 35 minutes after the last ping. Email and the "back up" notification arrived |
+| H5 | **Fail.** From 12-07 to 12-28 the host suspended 33 times, and the pause failed **33 of 33** times, as did the `suspend` message to ntfy. The only pause that worked was before a reboot (12-27 17:45Z). The `resume` calls work |
+
+**Why H5 fails.** The announcer acts on logind's `PrepareForSleep` signal,
+and so does NetworkManager. On 12-23 at 17:24:11 EST logind announced the
+suspend, and within the same second NetworkManager was `ASLEEP` and Wi-Fi
+was down. The delay lock holds the sleep back, not the network. The calls
+end in `Network is unreachable`, a failed name lookup or a TLS timeout. The
+tests use a fake opener, so they could not show it.
+
+**Consequence.** An unpaused check goes down about 35 minutes into each
+longer sleep, so this design should have been sending a false page then.
+Limits lists a failed pause as an occasional cause of a false page; here it
+is the normal case. **Whether those pages reached the phone is not
+confirmed:** ntfy keeps messages for 12 hours, and none from
+healthchecks.io was in that window on 12-28. The check's event log settles
+it. The announcer logged each failure; no alert watches that log.
+
+**Open.** Pause the check before the network goes down (a separate change),
+then repeat H5. The 14 days below have not started.
 
 ## Retiring the GitHub checker
 

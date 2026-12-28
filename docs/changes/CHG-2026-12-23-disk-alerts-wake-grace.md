@@ -14,7 +14,7 @@ the change is applied.
 | Risk | **Low.** Prometheus restarts once (about 10 s). The CPU page can now fire up to 10 minutes later after a wake. A ticket already firing under the old name resolves and fires again under the new one |
 | Error budget at approval | Prometheus reads **Healthy**, which is wrong ([PRB-2026-12-14](../problems/PRB-2026-12-14-prometheus-size-retention.md)); by the records **Exhausted** until at least 2026-12-31. Allowed under freeze exception 3: host monitoring, off the API path, undone by reverting |
 | Requested by | Platform owner, 2026-12-23 ("make the disk alert and wake grace changes"), after the alert review; prepared by Claude |
-| Status | **Applied 2026-12-23 19:15Z** (playbook 13, `changed=2 failed=0`). W1 to W3 passed; **W4 open** (the next host resume) |
+| Status | **Applied 2026-12-23 19:15Z** (playbook 13, `changed=2 failed=0`). W1 to W4 passed |
 
 ## Justification
 
@@ -120,7 +120,13 @@ Revert and re-run playbook 13.
 | W1 | CI green on #80 (8 of 8 checks) |
 | W2 | 303 passed, 1 skipped |
 | W3 | The first run of playbook 13 reported `changed=0`: it ran from a checkout not yet pulled past #80, so it deployed the old rules. Pulled, then run again at 19:15Z: `ok=41 changed=2 failed=0`. At 19:16Z all four rules `ok` and inactive: `NodeCpuSaturatedCritical` (with the grace), `NodeDiskSpaceLow`, `NodeDiskSpaceFullWithin24h`, `NodeDiskSpaceCritical`. `NodeDiskSpaceFillingFast` is gone |
-| W4 | **Open.** Checked after the next resume |
+| W4 | **Pass, checked 2026-12-28.** No CPU page, pending or firing, after any resume since: 12-23 20:51Z, 12-25 12:08Z, 12-27 17:26Z, 12-28 20:35Z (`ALERTS{alertname="NodeCpuSaturatedCritical"}` empty from 12-23 19:15Z to 12-28 20:46Z) |
+
+**What W4 does not show.** On the last three resumes the 5-minute CPU
+figure started at up to 99% (worker1, 12-25) and was below 90% within two
+minutes, so the old rule (`for: 5m`) would probably not have paged either.
+The evidence that the grace itself works is the `promtool` replay of 12-17
+(W1).
 
 **Lesson from W3.** `changed=0` from a playbook that should deploy a change
 means it did not. The play applies whatever the working copy holds, so the
