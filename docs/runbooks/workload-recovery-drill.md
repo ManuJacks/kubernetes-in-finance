@@ -60,7 +60,7 @@ Record each run in the table below and update KPI 5 in
 
 | Date | Worker | NotReady | Endpoint removed | Recovered (KPI ≤ 360 s) | Page firing | Notes |
 |---|---|---|---|---|---|---|
-| — | — | — | — | — | — | First run pending |
+| 2026-12-23 19:18Z | tf-ha-worker2 | 48.99 s | 48.99 s | **351.4 s: met, 9 s inside the target** | 391.6 s; reached the owner's phone | First run. NotReady took 49 s against the 40 s the target assumes, which used most of the margin. API probes 61 of 61 during the drill. Run during the error budget freeze by owner decision ([policy](../observability/error-budget-policy.md#2026-12-23-the-first-kpi-5-drill-during-the-freeze)) |
 
 ## Alerts
 

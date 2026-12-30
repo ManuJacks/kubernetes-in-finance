@@ -34,7 +34,7 @@ Grafana dashboard shows the same table with live values.
 | 2 | Backup success | 100% of attempts | Per-node outcome of every hourly backup | Live; ticket on any failure, or no attempt for 2 h |
 | 3 | Restore drill freshness | Successful drill within 7 days | Weekly isolated restore drill (user timer, Sundays 03:00) | Live; ticket at 8 days |
 | 4 | Control-plane failover RTO | LB 30 s; control-plane node 60 s | Game-day drills | Demonstrated 2026-11-21 (3.6 s, 5.3 s, no full outage) |
-| 5 | Workload recovery | ≤ 6 min | Monthly node-loss drill: worker powered off, time until a 2-replica Deployment is back to full capacity ([runbook](../runbooks/workload-recovery-drill.md)) | **Drill ready, first run pending**; ticket if a run misses 6 min or the node-loss page does not fire |
+| 5 | Workload recovery | ≤ 6 min | Monthly node-loss drill: worker powered off, time until a 2-replica Deployment is back to full capacity ([runbook](../runbooks/workload-recovery-drill.md)) | **Measured once:** 351 s on 2026-12-23, 9 s inside ([results](../runbooks/workload-recovery-drill.md#results)); ticket if a run misses 6 min or the node-loss page does not fire |
 | 6 | Control-plane node replacement | ≤ 30 min | — | **Defined, unmeasured** |
 | 7 | Full cluster restore RTO | ≤ 2 h | Full-platform DR rehearsal ([DR plan, results](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29)) | **Demonstrated 2026-11-29:** API back 50 min, Vault 60 min after the destroy |
 | 8 | API availability SLO | 99% of awake time over 30 days ([policy](../observability/error-budget-policy.md)) | `/readyz` through the VIP every 10 s; sleep, a 5-minute resume grace and declared maintenance not counted | Live; burn-rate alerts; budget exhausted 2026-11-30 (freeze) |
