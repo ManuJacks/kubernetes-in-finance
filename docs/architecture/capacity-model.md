@@ -54,7 +54,10 @@ the alerts below say when it stops absorbing.
    Close the heavy desktop applications first. earlyoom acts at about
    4 GiB (10% of RAM and 10% of swap free;
    [host memory guard](../changes/CHG-2026-12-05-host-memory-guard.md)),
-   so the ticket comes before anything is killed.
+   so the ticket comes before anything is killed. RAM alone tickets at 92% on
+   the host (`NodeMemoryPressureWarning`; 85% on cluster nodes), because the
+   desktop is expected to use it
+   ([CHG-2026-12-30](../changes/CHG-2026-12-30-host-memory-ticket.md)).
 3. **A trend to exhaustion within the hour pages**
    (`HostMemoryExhaustionPredicted`: headroom under 3 GiB and falling to
    zero within an hour, 5 min). Backtested on 2026-12-01 it would have paged

@@ -14,9 +14,15 @@ groups:
       # PRB-2026-11-22-node-memory action 5); MemAvailable from the node
       # itself does not. cAdvisor is aggregated by instance because its two
       # series carry different labels (the unaggregated form matched nothing).
+      # The host (job "node") tickets at 92%, cluster nodes at 85%: the host
+      # runs the desktop too, has 24 GiB of swap, and HostMemoryHeadroomLow
+      # watches RAM and swap together (CHG-2026-12-30-host-memory-ticket).
+      # Keep it under the 95% page, or the ticket would arrive after it.
       - alert: NodeMemoryPressureWarning
         expr: |
-          (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 0.85
+          (1 - (node_memory_MemAvailable_bytes{job!="node"} / node_memory_MemTotal_bytes)) > 0.85
+          or
+          (1 - (node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes)) > 0.92
           or
           (
             (sum by (instance) (container_memory_working_set_bytes{id="/"}) / sum by (instance) (machine_memory_bytes)) > 0.85
@@ -26,7 +32,7 @@ groups:
         labels:
           severity: ticket
         annotations:
-          summary: "Node {{ $labels.instance }} memory usage is above 85%."
+          summary: "Node {{ $labels.instance }} memory usage is above {{ if eq $labels.job \"node\" }}92{{ else }}85{{ end }}%."
           runbook: docs/monitoring/README.md
 
       - alert: NodeMemoryPressureCritical

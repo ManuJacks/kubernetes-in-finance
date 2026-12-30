@@ -1031,6 +1031,43 @@ tests:
               summary: "Node w2 memory usage is above 85%."
               runbook: docs/monitoring/README.md
 
+  # Memory ticket: the host at 92%, cluster nodes at 85%
+  # (CHG-2026-12-30-host-memory-ticket). The host is at 91% (its peak since
+  # 2026-12-07 was 91.1%) for 20 minutes, then at 93%. w1 is at 86% throughout.
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_MemTotal_bytes{job="node", instance="127.0.0.1:9100"}'
+        values: '1000x40'
+      - series: 'node_memory_MemAvailable_bytes{job="node", instance="127.0.0.1:9100"}'
+        values: '90x19 70x20'
+      - series: 'node_memory_MemTotal_bytes{job="cluster-nodes", instance="w1", node="w1"}'
+        values: '1000x40'
+      - series: 'node_memory_MemAvailable_bytes{job="cluster-nodes", instance="w1", node="w1"}'
+        values: '140x40'
+    alert_rule_test:
+      - eval_time: 18m
+        alertname: NodeMemoryPressureWarning
+        exp_alerts:
+          - exp_labels: {severity: ticket, job: cluster-nodes, instance: w1, node: w1}
+            exp_annotations:
+              summary: "Node w1 memory usage is above 85%."
+              runbook: docs/monitoring/README.md
+      - eval_time: 30m
+        alertname: NodeMemoryPressureWarning
+        exp_alerts:
+          - exp_labels: {severity: ticket, job: cluster-nodes, instance: w1, node: w1}
+            exp_annotations:
+              summary: "Node w1 memory usage is above 85%."
+              runbook: docs/monitoring/README.md
+          - exp_labels: {severity: ticket, job: node, instance: "127.0.0.1:9100"}
+            exp_annotations:
+              summary: "Node 127.0.0.1:9100 memory usage is above 92%."
+              runbook: docs/monitoring/README.md
+      # The page is unchanged: 93% does not reach it.
+      - eval_time: 30m
+        alertname: NodeMemoryPressureCritical
+        exp_alerts: []
+
   # Vault sealed after a restart: pages within 2 minutes, and is not also
   # reported as "unavailable".
   - interval: 15s

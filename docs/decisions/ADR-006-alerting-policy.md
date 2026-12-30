@@ -158,7 +158,7 @@ severity, inhibit, or deletion) recorded in the review. Process:
 | `KubeJobFailed` | ticket | Batch work; retry is not time-critical |
 | `KubePersistentVolumeClaimPending` | ticket | No StorageClass yet; expected until one exists |
 | `TenantQuotaNearlyFull` | ticket | A tenant's next deploy may be rejected; not urgent until it is ([ADR-010](ADR-010-golden-path-onboarding.md)) |
-| `NodeMemoryPressureWarning` | ticket | Headroom shrinking |
+| `NodeMemoryPressureWarning` | ticket | Headroom shrinking. Cluster nodes at 85%, the host at 92% ([CHG-2026-12-30](../changes/CHG-2026-12-30-host-memory-ticket.md)) |
 | `NodeMemoryPressureCritical` | page | OOM evictions imminent |
 | `ClusterNodeExporterDown` | ticket | Monitoring blind spot: that node's memory alerts fall back to cAdvisor, which misses tmpfs |
 | `HostNodeExporterDown` | ticket | Monitoring blind spot: host memory and disk alerts and every textfile metric. Nothing is failing yet ([coverage inventory](../../monitoring/prometheus/coverage.yml)) |
