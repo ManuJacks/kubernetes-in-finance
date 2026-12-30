@@ -139,31 +139,55 @@
     path: "{{ monitoring_home }}/secrets/grafana-admin-password"
     mode: "0644"
 
-- name: Generate the ntfy topic (stored outside the repository)
+- name: Generate the ntfy page topic (stored outside the repository)
   ansible.builtin.set_fact:
     monitoring_ntfy_topic: >-
       kif-{{ lookup('ansible.builtin.password', monitoring_home ~ '/secrets/ntfy-topic',
                     length=24, chars=['ascii_lowercase', 'digits']) }}
   no_log: true
 
-- name: Write ntfy webhook URLs for Alertmanager
+# healthchecks.io and the GitHub checker also publish to this topic, and only pages.
+- name: Write the ntfy page webhook URL for Alertmanager
   ansible.builtin.copy:
-    content: "{{ monitoring_ntfy_server }}/{{ monitoring_ntfy_topic }}?template=alertmanager&priority={{ item.priority }}&tags={{ item.tag }}\n"
-    dest: "{{ monitoring_home }}/secrets/ntfy-{{ item.name }}-url"
+    content: "{{ monitoring_ntfy_server }}/{{ monitoring_ntfy_topic }}?template=alertmanager&priority=urgent&tags=rotating_light\n"
+    dest: "{{ monitoring_home }}/secrets/ntfy-page-url"
     # Read by the Alertmanager container (uid 65534); the directory stays 0700.
     mode: "0644"
-  loop:
-    - {name: page, priority: urgent, tag: rotating_light}
-    - {name: ticket, priority: default, tag: ticket}
-  loop_control:
-    label: "{{ item.name }}"
   no_log: true
   notify: Restart monitoring stack
 
-- name: Set ntfy topic file permissions
+- name: Set ntfy page topic file permissions
   ansible.builtin.file:
     path: "{{ monitoring_home }}/secrets/ntfy-topic"
     mode: "0600"
+
+# Tickets have their own topic, so a page never looks like one on the phone
+# (CHG-2026-12-28-ticket-ntfy-topic). The command writes both files itself and
+# prints only changed or unchanged: the topic never enters an Ansible variable.
+- name: Install the ntfy ticket topic and webhook URL (never held by Ansible)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 077
+    topic="{{ monitoring_home }}/secrets/ntfy-ticket-topic"
+    dest="{{ monitoring_home }}/secrets/ntfy-ticket-url"
+    tmp="$(mktemp "$dest.XXXXXX")"
+    trap 'rm -f "$tmp"' EXIT
+    if [ ! -s "$topic" ]; then
+      openssl rand -hex 16 > "$tmp"
+      [ -s "$tmp" ] || { echo "no topic was generated" >&2; exit 1; }
+      cp "$tmp" "$topic"
+    fi
+    chmod 0600 "$topic"
+    printf '%s/kif-ticket-%s?template=alertmanager&priority=default&tags=ticket\n' \
+      "{{ monitoring_ntfy_server }}" "$(cat "$topic")" > "$tmp"
+    # Read by the Alertmanager container (uid 65534); the directory stays 0700.
+    chmod 0644 "$tmp"
+    if cmp -s "$tmp" "$dest"; then echo unchanged; else mv "$tmp" "$dest"; echo changed; fi
+  args:
+    executable: /bin/bash
+  register: monitoring_ntfy_ticket_install
+  changed_when: monitoring_ntfy_ticket_install.stdout == "changed"
+  notify: Restart monitoring stack
 
 # Dead man's switch (CHG-2026-12-05-dead-mans-switch): a separate topic that
 # only the heartbeat and the sleep announcer publish to, and only the

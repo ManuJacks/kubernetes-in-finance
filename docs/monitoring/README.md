@@ -34,7 +34,7 @@ Grafana dashboard shows the same table with live values.
 | 2 | Backup success | 100% of attempts | Per-node outcome of every hourly backup | Live; ticket on any failure, or no attempt for 2 h |
 | 3 | Restore drill freshness | Successful drill within 7 days | Weekly isolated restore drill (user timer, Sundays 03:00) | Live; ticket at 8 days |
 | 4 | Control-plane failover RTO | LB 30 s; control-plane node 60 s | Game-day drills | Demonstrated 2026-11-21 (3.6 s, 5.3 s, no full outage) |
-| 5 | Workload recovery | ≤ 6 min | Monthly node-loss drill: worker powered off, time until a 2-replica Deployment is back to full capacity ([runbook](../runbooks/workload-recovery-drill.md)) | **Drill ready, first run pending**; ticket if a run misses 6 min or the node-loss page does not fire |
+| 5 | Workload recovery | ≤ 6 min | Monthly node-loss drill: worker powered off, time until a 2-replica Deployment is back to full capacity ([runbook](../runbooks/workload-recovery-drill.md)) | **Measured once:** 351 s on 2026-12-23, 9 s inside ([results](../runbooks/workload-recovery-drill.md#results)); ticket if a run misses 6 min or the node-loss page does not fire |
 | 6 | Control-plane node replacement | ≤ 30 min | — | **Defined, unmeasured** |
 | 7 | Full cluster restore RTO | ≤ 2 h | Full-platform DR rehearsal ([DR plan, results](../dr/DR-PLAN-full-platform.md#9-results-2026-11-29)) | **Demonstrated 2026-11-29:** API back 50 min, Vault 60 min after the destroy |
 | 8 | API availability SLO | 99% of awake time over 30 days ([policy](../observability/error-budget-policy.md)) | `/readyz` through the VIP every 10 s; sleep, a 5-minute resume grace and declared maintenance not counted | Live; burn-rate alerts; budget exhausted 2026-11-30 (freeze) |
@@ -121,22 +121,29 @@ timed; the 2026-11-29 DR timed it (KPI 7).
 
 ## Alert delivery (ntfy)
 
-Alertmanager routes `severity=page` alerts to ntfy at **urgent** priority
-(repeats every 4 h) and `severity=ticket` alerts at **default** priority
-(repeats daily). ntfy formats the payload with its built-in `alertmanager`
+Alertmanager routes `severity=page` alerts to the ntfy **page topic** at
+**urgent** priority (repeats every 4 h) and `severity=ticket` alerts to a
+separate **ticket topic** at **default** priority (repeats daily), so a page
+does not arrive among tickets
+([CHG-2026-12-28](../changes/CHG-2026-12-28-ticket-ntfy-topic.md)). The
+external dead man's switch also uses the page topic. ntfy formats the payload with its built-in `alertmanager`
 template. Two inhibit rules prevent duplicate pages.
 
-The topic is generated on first deploy and stored outside the repository in
-`~/.local/share/kubernetes-in-finance/monitoring/secrets/ntfy-topic`. The
+Both topics are generated on first deploy and stored outside the repository in
+`~/.local/share/kubernetes-in-finance/monitoring/secrets/` (`ntfy-topic` for
+pages, `ntfy-ticket-topic` for tickets). The
 Alertmanager configuration only references files (`url_file`), and a test
 fails if a webhook URL is ever committed.
 
-To receive alerts on a phone, install the ntfy app and subscribe to
-`kif-<contents of the ntfy-topic file>` on `ntfy.sh`. Do not paste the topic
-anywhere public: it is the credential.
+To receive alerts on a phone, install the ntfy app and subscribe on `ntfy.sh`
+to `kif-<contents of ntfy-topic>` (pages) and
+`kif-ticket-<contents of ntfy-ticket-topic>` (tickets). Name them and give
+them different notification settings. Do not paste a topic anywhere public: it
+is the credential.
 
 Verify delivery end to end (injects a synthetic alert into Alertmanager and
-confirms ntfy received it; it resolves after 2 minutes):
+confirms ntfy received it on the right topic only; it resolves after 2
+minutes):
 
 ```bash
 scripts/alerting/verify-delivery.sh page

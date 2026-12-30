@@ -14,7 +14,7 @@ the change is applied.
 | Risk | **Low.** Prometheus restarts once (about 10 s). Its volume may grow to about 4 GB over 35 days (10 GB cap) on a host disk with 98 GB free; `NodeDiskSpaceFillingFast` and `NodeDiskSpaceCritical` watch the host disk. Data already deleted is not recovered |
 | Error budget at approval | Prometheus reads **Healthy**, +46.5 min over 77.5 counted hours (2026-12-14 19:20Z), but that reading is the defect this change fixes. By the records: **Exhausted** until at least 2026-12-31 (PRB-2026-12-14, Impact). Allowed under freeze exception 1 (a fix for what corrupted the budget's measurement) and exception 3 (host monitoring, off the API path; undone in one step) |
 | Requested by | Platform owner, 2026-12-14 ("start on 1 and 2"); prepared by Claude |
-| Status | **Applied 2026-12-15 04:55Z** (playbook 13, `failed=0`). T1 to T3 passed; T4 due 2026-12-21 |
+| Status | **Applied 2026-12-15 04:55Z** (playbook 13, `failed=0`). T1 to T4 passed (T4 checked 2026-12-28, due 2026-12-21) |
 
 ## Justification
 
@@ -71,6 +71,7 @@ next compaction, so back out only for a host disk emergency.
 | T1 | CI green on #73 |
 | T2 | Playbook 13 `ok=41 changed=4 failed=0`; Prometheus restarted at about 04:55Z. Flags: `retention.time` 5w, `retention.size` 10GiB; `prometheus_tsdb_retention_limit_bytes` 10737418240 |
 | T3 | `prometheus:storage_used:ratio_of_size_cap` 0.072 (7.2%). Both storage rules loaded `ok`, both inactive. `prometheus_tsdb_lowest_timestamp_seconds` still 2026-12-07 16:11:02Z (the restart deleted nothing); `prometheus_tsdb_size_retentions_total` 0 since the restart |
+| T4 | **Pass, checked 2026-12-28 20:46Z, a week late.** `prometheus_tsdb_lowest_timestamp_seconds` still 2026-12-07 16:11:02Z, so nothing has been deleted. `prometheus_tsdb_size_retentions_total` never above 0 in the last 13 days. Storage is at 13.2% of the cap |
 
 Prometheus's size units are powers of 2, so `10GB` is 10 GiB, 7% more than
 the design's 10 GB. The difference is harmless (it is still about 10% of
