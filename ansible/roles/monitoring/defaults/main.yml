@@ -36,8 +36,9 @@ monitoring_memory_limits:
   backup_collector: 16m
   alertmanager: 64m
 
-# Alert delivery: ntfy topic generated once and kept in the secrets directory.
-# Anyone who knows the topic can read and publish to it; treat it as a secret.
+# Alert delivery: one ntfy topic for pages, one for tickets, each generated once
+# and kept in the secrets directory. Anyone who knows a topic can read and
+# publish to it; treat both as secrets.
 monitoring_ntfy_server: https://ntfy.sh
 
 # Weekly isolated restore drill (user systemd timer; runs while the user's
