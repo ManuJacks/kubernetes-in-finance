@@ -7,6 +7,10 @@
 # Grafana: http://127.0.0.1:3000 (user admin; password in
 # ~/.local/share/kubernetes-in-finance/monitoring/secrets/grafana-admin-password)
 # Prometheus: http://127.0.0.1:9090
+#
+# Stops if the checkout lacks ansible/ or monitoring/ commits that are on
+# origin/main. To deploy an older version on purpose:
+#   -e monitoring_allow_stale_checkout=true
 
 - name: Deploy host monitoring
   hosts: localhost
@@ -16,5 +20,13 @@
   vars:
     # Inventory sets ansible_become for all hosts; a play variable outranks it.
     ansible_become: false
+  pre_tasks:
+    - name: Require a checkout that has what is merged to main
+      ansible.builtin.command:
+        cmd: scripts/check-checkout-current.sh ansible monitoring
+        chdir: "{{ playbook_dir }}/../.."
+      changed_when: false
+      check_mode: false
+      when: not (monitoring_allow_stale_checkout | default(false) | bool)
   roles:
     - monitoring
