@@ -307,10 +307,16 @@
     url: http://127.0.0.1:9090/api/v1/rules
     return_content: true
   register: monitoring_rules
-  failed_when: >-
-    (monitoring_rules.json.data.groups | map(attribute='rules') | flatten | length) < 24 or
+  # After a restart a rule's health is "unknown" until its group is first
+  # evaluated, up to 30 seconds later (the run of 2026-12-30 failed on this).
+  # A rule that stays unhealthy still fails the play, after a minute.
+  until: >-
+    monitoring_rules.json is defined and
+    (monitoring_rules.json.data.groups | map(attribute='rules') | flatten | length) >= 24 and
     (monitoring_rules.json.data.groups | map(attribute='rules') | flatten
-      | selectattr('health', 'defined') | rejectattr('health', 'equalto', 'ok') | list | length) > 0
+      | selectattr('health', 'defined') | rejectattr('health', 'equalto', 'ok') | list | length) == 0
+  retries: 12
+  delay: 5
 
 - name: Wait for Alertmanager to be ready
   ansible.builtin.uri:
